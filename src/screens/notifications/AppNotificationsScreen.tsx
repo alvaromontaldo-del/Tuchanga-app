@@ -2,68 +2,54 @@ import { useCallback } from 'react';
 import {
   ActivityIndicator,
   FlatList,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, radii, shadows, spacing, typography } from '../../constants/theme';
 import { useAppNotifications } from '../../context/AppNotificationsContext';
-import { useCommerceShell } from '../../context/CommerceShellContext';
-import { navigationRef } from '../../navigation/navigationRef';
 import { formatConversationTime } from '../../utils/formatDate';
-import {
-  routeForAppNotification,
-  type AppNotificationRow,
-} from '../../utils/appNotifications';
+import type { AppNotificationRow } from '../../utils/appNotifications';
 
-function openNotificationTarget(item: AppNotificationRow, isCommerceShell: boolean) {
-  const dest = routeForAppNotification(item.type, isCommerceShell);
-  if (dest.screen === 'WorkerABM') {
-    if (!navigationRef.isReady()) return;
-    navigationRef.navigate('Main', {
-      screen: 'Perfil',
-      params: { screen: 'WorkerABM' },
-    });
-  }
+function NotificationCard({ item }: { item: AppNotificationRow }) {
+  const unread = !item.readAt;
+  return (
+    <View
+      style={[styles.card, unread ? styles.cardUnread : null]}
+      accessibilityRole="text"
+      accessibilityLabel={`${item.title}. ${item.body}`}
+    >
+      <View style={styles.cardTop}>
+        <View style={styles.titleRow}>
+          {unread ? <View style={styles.dot} /> : null}
+          <Text style={[styles.title, unread ? styles.titleUnread : null]} numberOfLines={2}>
+            {item.title}
+          </Text>
+        </View>
+        <Text style={styles.time}>{formatConversationTime(item.createdAt)}</Text>
+      </View>
+      <Text style={styles.body}>{item.body}</Text>
+    </View>
+  );
 }
 
 export function AppNotificationsScreen() {
-  const navigation = useNavigation();
-  const { isCommerceShell } = useCommerceShell();
-  const { items, unreadCount, loading, refresh, markRead, markAllRead } = useAppNotifications();
+  const { items, loading, refresh, markAllRead } = useAppNotifications();
 
   useFocusEffect(
     useCallback(() => {
-      void refresh();
-    }, [refresh]),
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      navigation.setOptions({
-        title: 'Notificaciones',
-        headerRight:
-          unreadCount > 0
-            ? () => (
-                <Pressable
-                  onPress={() => {
-                    void markAllRead();
-                  }}
-                  hitSlop={10}
-                  accessibilityRole="button"
-                  accessibilityLabel="Marcar todas como leídas"
-                  style={{ paddingHorizontal: 8, paddingVertical: 4 }}
-                >
-                  <Text style={styles.markAll}>Marcar leídas</Text>
-                </Pressable>
-              )
-            : undefined,
-      });
-    }, [markAllRead, navigation, unreadCount]),
+      let cancelled = false;
+      void (async () => {
+        await refresh();
+        if (!cancelled) await markAllRead();
+      })();
+      return () => {
+        cancelled = true;
+      };
+    }, [refresh, markAllRead]),
   );
 
   return (
@@ -90,36 +76,13 @@ export function AppNotificationsScreen() {
               <Ionicons name="notifications-outline" size={36} color={colors.textSecondary} />
               <Text style={styles.emptyTitle}>Todavía no hay avisos</Text>
               <Text style={styles.emptyBody}>
-                Cuando YaChanga tenga una novedad de tu cuenta, la vas a ver acá.
+                Acá vas a ver los avisos del equipo de YaChanga sobre tu cuenta. Las
+                conversaciones siguen en Mensajes.
               </Text>
             </View>
           )
         }
-        renderItem={({ item }) => {
-          const unread = !item.readAt;
-          return (
-            <Pressable
-              onPress={() => {
-                if (unread) void markRead(item.id);
-                openNotificationTarget(item, isCommerceShell);
-              }}
-              style={[styles.card, unread ? styles.cardUnread : null]}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.title}. ${item.body}`}
-            >
-              <View style={styles.cardTop}>
-                <View style={styles.titleRow}>
-                  {unread ? <View style={styles.dot} /> : null}
-                  <Text style={[styles.title, unread ? styles.titleUnread : null]} numberOfLines={2}>
-                    {item.title}
-                  </Text>
-                </View>
-                <Text style={styles.time}>{formatConversationTime(item.createdAt)}</Text>
-              </View>
-              <Text style={styles.body}>{item.body}</Text>
-            </Pressable>
-          );
-        }}
+        renderItem={({ item }) => <NotificationCard item={item} />}
       />
     </View>
   );
@@ -129,7 +92,6 @@ const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.md, paddingBottom: spacing.xxl, gap: spacing.sm },
   listEmpty: { flexGrow: 1 },
-  markAll: { color: colors.primary, fontWeight: '700', fontSize: 14 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.card,

@@ -16,13 +16,25 @@ export type AppNotificationRow = {
   createdAt: string;
 };
 
-/** Tipos que hoy se guardan en el inbox (primera versión, ejemplos de la tarjeta). */
+/**
+ * Tipos que se listan en la campanita: solo avisos originados por una acción
+ * del admin (decisión 2026-12-01, con la corrección de que la prueba de 20 y 10
+ * días también entra). El chat, las cotizaciones y el tablero de pedidos no
+ * entran: ya se ven en Mensajes o en Pedidos.
+ */
 export const APP_NOTIFICATION_INBOX_TYPES = [
   'store_approved',
   'store_rejected',
   'store_trial_notice_10',
   'store_trial_notice_20',
   'professional_aprobado',
+  'professional_rechazado',
+  'professional_desactivado',
+  'matricula_aprobada',
+  'matricula_rechazada',
+  'matricula_fotos_rechazadas',
+  'antecedentes_aprobados',
+  'antecedentes_rechazados',
 ] as const;
 
 export type AppNotificationInboxType = (typeof APP_NOTIFICATION_INBOX_TYPES)[number];
@@ -34,20 +46,20 @@ export const APP_NOTIFICATION_CATALOG: {
   inInbox: boolean;
   notes: string;
 }[] = [
-  { type: 'store_approved', audience: 'comercio', title: 'Comercio aprobado', inInbox: true, notes: 'Pedido en la tarjeta. Ya tenía push.' },
-  { type: 'store_rejected', audience: 'comercio', title: 'Comercio no aprobado', inInbox: true, notes: 'Pedido en la tarjeta. Ahora también entra al inbox y se manda push.' },
-  { type: 'store_trial_notice_20', audience: 'comercio', title: 'Quedan 20 días de prueba', inInbox: true, notes: 'Pedido en la tarjeta. El aviso diario ya existente también queda en el inbox.' },
-  { type: 'store_trial_notice_10', audience: 'comercio', title: 'Quedan 10 días de prueba (o menos)', inInbox: true, notes: 'Pedido en la tarjeta.' },
-  { type: 'professional_aprobado', audience: 'profesional', title: 'Perfil profesional aprobado', inInbox: true, notes: 'Pedido en la tarjeta. En esta versión entra al inbox (todavía no hay push de este evento).' },
-  { type: 'professional_rechazado', audience: 'profesional', title: 'Perfil profesional no aprobado', inInbox: false, notes: 'Aún no está en esta primera versión. No tiene push hoy.' },
-  { type: 'professional_desactivado', audience: 'profesional', title: 'Perfil profesional desactivado', inInbox: false, notes: 'Aún no está en esta primera versión. No tiene push hoy.' },
-  { type: 'matricula_aprobada', audience: 'profesional', title: 'Matrícula verificada', inInbox: false, notes: 'Aún no está en esta primera versión. No tiene push hoy.' },
-  { type: 'matricula_rechazada', audience: 'profesional', title: 'Matrícula rechazada', inInbox: false, notes: 'Ya genera push. Aún no está en el inbox de esta primera versión.' },
-  { type: 'matricula_fotos_rechazadas', audience: 'profesional', title: 'Fotos de la matrícula rechazadas', inInbox: false, notes: 'Ya genera push. Aún no está en el inbox de esta primera versión.' },
-  { type: 'antecedentes_aprobados', audience: 'profesional', title: 'Antecedentes verificados', inInbox: false, notes: 'Aún no está en esta primera versión. No tiene push hoy.' },
-  { type: 'antecedentes_rechazados', audience: 'profesional', title: 'Antecedentes rechazados', inInbox: false, notes: 'Ya genera push. Aún no está en el inbox de esta primera versión.' },
-  { type: 'chat_message', audience: 'varios', title: 'Mensaje de chat', inInbox: false, notes: 'Sigue en Mensajes. No se mezcla con la campanita.' },
-  { type: 'quote_or_review', audience: 'varios', title: 'Cotización o reseña', inInbox: false, notes: 'Sigue en chat / perfil. Se puede agregar después.' },
+  { type: 'store_approved', audience: 'comercio', title: 'Comercio aprobado', inInbox: true, notes: 'Acción del admin. Ya tenía push. Entra a la campanita (solo lectura).' },
+  { type: 'store_rejected', audience: 'comercio', title: 'Comercio no aprobado', inInbox: true, notes: 'Acción del admin. Tiene push y entra a la campanita (solo lectura).' },
+  { type: 'store_trial_notice_20', audience: 'comercio', title: 'Quedan 20 días de prueba', inInbox: true, notes: 'Aviso de la prueba del comercio (se considera aviso de admin). Ya tenía push. Entra a la campanita (solo lectura).' },
+  { type: 'store_trial_notice_10', audience: 'comercio', title: 'Quedan 10 días de prueba (o menos)', inInbox: true, notes: 'Aviso de la prueba del comercio (se considera aviso de admin). Ya tenía push. Entra a la campanita (solo lectura).' },
+  { type: 'professional_aprobado', audience: 'profesional', title: 'Perfil profesional aprobado', inInbox: true, notes: 'Acción del admin. Entra a la campanita (solo lectura). Todavía no tiene push.' },
+  { type: 'professional_rechazado', audience: 'profesional', title: 'Perfil profesional no aprobado', inInbox: true, notes: 'Acción del admin. Entra a la campanita (solo lectura). El cuerpo lo arma el servidor con el motivo.' },
+  { type: 'professional_desactivado', audience: 'profesional', title: 'Perfil profesional dado de baja', inInbox: true, notes: 'Solo si la baja la hace el admin, no el propio usuario. Entra a la campanita (solo lectura).' },
+  { type: 'matricula_aprobada', audience: 'profesional', title: 'Matrícula verificada', inInbox: true, notes: 'Acción del admin. Entra a la campanita (solo lectura).' },
+  { type: 'matricula_rechazada', audience: 'profesional', title: 'Matrícula rechazada', inInbox: true, notes: 'Acción del admin. El cuerpo usa el texto de #77. El push sigue aparte, no se reescribe.' },
+  { type: 'matricula_fotos_rechazadas', audience: 'profesional', title: 'Fotos de la matrícula rechazadas', inInbox: true, notes: 'Acción del admin. El cuerpo usa el texto de #77. El push sigue aparte, no se reescribe.' },
+  { type: 'antecedentes_aprobados', audience: 'profesional', title: 'Antecedentes verificados', inInbox: true, notes: 'Acción del admin. Entra a la campanita (solo lectura).' },
+  { type: 'antecedentes_rechazados', audience: 'profesional', title: 'Antecedentes rechazados', inInbox: true, notes: 'Acción del admin. El cuerpo usa el texto de #77. El push sigue aparte, no se reescribe.' },
+  { type: 'chat_message', audience: 'varios', title: 'Mensaje de chat', inInbox: false, notes: 'Sigue en la burbuja de Mensajes. No se duplica en la campanita.' },
+  { type: 'quote_or_review', audience: 'varios', title: 'Cotización o reseña', inInbox: false, notes: 'Sigue en el chat. No se duplica en la campanita.' },
   { type: 'store_board', audience: 'comercio', title: 'Pedido de materiales (tablero)', inInbox: false, notes: 'Sigue en Pedidos y en la push del tablero.' },
   { type: 'payment_or_pin', audience: 'varios', title: 'Pago, seña o PIN de retiro', inInbox: false, notes: 'No se muestra el desglose de plata al profesional ni el PIN al comercio.' },
 ];
@@ -69,35 +81,10 @@ export function isOfficialStorePushKind(kind: string | null | undefined): boolea
   );
 }
 
-export type AppNotificationRoute =
-  | { shell: 'commerce'; screen: 'AppNotifications' }
-  | { shell: 'main'; screen: 'AppNotifications' }
-  | { shell: 'main'; screen: 'WorkerABM' };
-
-export function routeForAppNotification(type: string, isCommerceShell: boolean): AppNotificationRoute {
-  if (
-    type === 'store_approved' ||
-    type === 'store_rejected' ||
-    type === 'store_trial_notice_10' ||
-    type === 'store_trial_notice_20'
-  ) {
-    return { shell: 'commerce', screen: 'AppNotifications' };
-  }
-  if (
-    type === 'professional_aprobado' ||
-    type === 'professional_rechazado' ||
-    type === 'professional_desactivado' ||
-    type === 'matricula_aprobada' ||
-    type === 'matricula_rechazada' ||
-    type === 'matricula_fotos_rechazadas' ||
-    type === 'antecedentes_aprobados' ||
-    type === 'antecedentes_rechazados'
-  ) {
-    return { shell: 'main', screen: 'WorkerABM' };
-  }
-  return isCommerceShell
-    ? { shell: 'commerce', screen: 'AppNotifications' }
-    : { shell: 'main', screen: 'AppNotifications' };
+/** ¿Este tipo se lista en la campanita (solo acciones del admin)? */
+export function isAdminInboxType(type: string | null | undefined): boolean {
+  const t = String(type ?? '').trim();
+  return (APP_NOTIFICATION_INBOX_TYPES as readonly string[]).includes(t);
 }
 
 export function parseAppNotificationRow(raw: unknown): AppNotificationRow | null {
