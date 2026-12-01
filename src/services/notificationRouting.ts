@@ -2,7 +2,7 @@ import * as Notifications from 'expo-notifications';
 import { getSupabaseClient } from '../lib/supabase';
 import { navigationRef } from '../navigation/navigationRef';
 import { professionalDisplayNameForClient } from '../utils/professionalDisplayName';
-import { isOfficialStorePushKind } from '../utils/appNotifications';
+import { isAdminInboxType, isOfficialStorePushKind } from '../utils/appNotifications';
 import { fetchPeerFullName } from './profileIdentitySupabase';
 
 function waitForNavigation(maxMs = 8000): Promise<boolean> {
@@ -115,7 +115,9 @@ async function handleNotificationResponse(
       (typeof data.eventType === 'string' && data.eventType) ||
       (typeof data.type === 'string' && data.type) ||
       '';
-    if (isOfficialStorePushKind(officialKind) || officialKind === 'professional_aprobado') {
+    // Solo avisos de admin que están en la campanita. El chat sigue por conversationId
+    // más arriba; el tablero y matrícula/antecedentes siguen en sus rutas de abajo.
+    if (isAdminInboxType(officialKind)) {
       const ready = await waitForNavigation();
       if (!ready) return;
       if (isOfficialStorePushKind(officialKind)) {
