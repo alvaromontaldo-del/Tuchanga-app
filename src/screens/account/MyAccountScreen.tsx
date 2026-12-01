@@ -19,6 +19,10 @@ import {
   sessionRoleSwitchButtonCopy,
 } from '../../constants/sessionRoleSwitch';
 import { colors, radii, spacing } from '../../constants/theme';
+import {
+  COMMERCE_REGISTER_ROW_COPY,
+  commerceEntryState,
+} from '../../constants/commerceEntry';
 import { useAuth } from '../../context/AuthContext';
 import { useCommerceShell } from '../../context/CommerceShellContext';
 import { presentPendingCommerceNotice } from '../../context/pendingCommerceNotice';
@@ -27,6 +31,10 @@ import { useWorkerProfile } from '../../context/WorkerProfileContext';
 import type { AccountStackScreenProps } from '../../navigation/accountTypes';
 import { navigateToInicioTab } from '../../navigation/openAuthModal';
 import { displayNameFromUser, initialsFromAuthUser } from '../../utils/profileDisplay';
+import {
+  canRestoreProfessionalProfile,
+  isProfessionalDeactivated,
+} from '../../utils/professionalDeactivated';
 import { accountUi } from './accountUi';
 import { TermsAndConditionsModal } from '../../components/legal/TermsAndConditionsModal';
 import { TERMS_VERSION } from '../../constants/terms';
@@ -83,16 +91,23 @@ export function MyAccountScreen({ navigation }: Props) {
     hasCommerceStore,
     hasPendingCommerceStore,
     sessionRole,
+    stores,
+    loading: commerceLoading,
   } = useCommerceShell();
   const { isWorker } = useUserMode();
   const sessionRoles = availableSessionRoles({
     hasEnabledCommerce: hasCommerceStore,
     isProfessional: Boolean(isWorker),
   });
+  // #188: un usuario que ya existe (p. ej. solo cliente) puede sumar un comercio desde acá.
+  const commerceEntry = commerceEntryState(stores);
   const nextRole = nextSessionRoleOnSwitch(sessionRole, sessionRoles);
   const switchCopy = nextRole ? sessionRoleSwitchButtonCopy(nextRole, sessionRoles) : null;
   const { isWorkerRegistered } = useWorkerProfile();
-  const isWorkerRegisteredAnywhere = isWorkerRegistered || Boolean(isWorker);
+  const professionalDeactivated = isProfessionalDeactivated(user);
+  // Con la baja profesional la cuenta se ve solo como cliente (ni Mis publis, ni Mis trabajos, ni editar perfil).
+  const isWorkerRegisteredAnywhere =
+    !professionalDeactivated && (isWorkerRegistered || Boolean(isWorker));
 
   const displayName = displayNameFromUser(user);
   const initials = initialsFromAuthUser(user);
@@ -155,7 +170,19 @@ export function MyAccountScreen({ navigation }: Props) {
 
         <Text style={accountUi.sectionLabel}>PROFESIONAL</Text>
         <View style={accountUi.card}>
-          {!isWorkerRegisteredAnywhere ? (
+          {professionalDeactivated ? (
+            <Row
+              icon="refresh-outline"
+              title="Restaurar perfil profesional"
+              subtitle={
+                canRestoreProfessionalProfile(user)
+                  ? 'Volvé a cargar tus oficios: se acredita de nuevo desde cero'
+                  : 'Perfil dado de baja por YaChanga'
+              }
+              onPress={() => navigation.navigate('WorkerABM')}
+              isLast
+            />
+          ) : !isWorkerRegisteredAnywhere ? (
             <Row
               icon="briefcase-outline"
               title="Ofrecer mis servicios"
@@ -187,6 +214,21 @@ export function MyAccountScreen({ navigation }: Props) {
             </>
           )}
         </View>
+
+        {!commerceLoading && (commerceEntry === 'register' || commerceEntry === 'resubmit') ? (
+          <>
+            <Text style={accountUi.sectionLabel}>COMERCIO</Text>
+            <View style={accountUi.card}>
+              <Row
+                icon="storefront-outline"
+                title={COMMERCE_REGISTER_ROW_COPY[commerceEntry].title}
+                subtitle={COMMERCE_REGISTER_ROW_COPY[commerceEntry].subtitle}
+                onPress={() => navigation.navigate('RegisterStore')}
+                isLast
+              />
+            </View>
+          </>
+        ) : null}
 
         {hasCommerceStore || hasPendingCommerceStore ? (
           <>

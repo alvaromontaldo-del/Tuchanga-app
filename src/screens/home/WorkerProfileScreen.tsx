@@ -510,9 +510,11 @@ export function WorkerProfileScreen({ route, navigation }: Props) {
           </View>
         ) : null}
 
-        <Text style={styles.sectionTitle}>Sobre {workerFirst}</Text>
         {worker.professionalDescription?.trim() ? (
-          <ExpandableText text={worker.professionalDescription.trim()} textStyle={styles.description} />
+          <>
+            <Text style={styles.sectionTitle}>Sobre {workerFirst}</Text>
+            <ExpandableText text={worker.professionalDescription.trim()} textStyle={styles.description} />
+          </>
         ) : null}
 
         <Text style={styles.sectionTitle}>Oficios</Text>

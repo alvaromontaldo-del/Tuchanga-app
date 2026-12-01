@@ -142,10 +142,9 @@ export function mapPublicWorkerRpcPayload(raw: unknown): WorkerPublicProfile | n
     firstName,
     trade: primaryTitle,
     avatarUrl: avatar || `${DEFAULT_AVATAR}&id=${encodeURIComponent(id)}`,
-    professionalDescription:
-      professionalDesc ||
-      trades.map((t) => `${t.title}: ${t.description}`).join(' ').slice(0, 280) ||
-      'Profesional registrado en YaChanga.',
+    // #217: «Sobre {nombre}» muestra solo la descripción profesional del ABM.
+    // Nunca se completa con las descripciones de los oficios (ya salen en cada oficio).
+    professionalDescription: professionalDesc,
     ratingAverage: clampRating(profile.rating),
     reviewCount: Math.max(0, Math.floor(Number(profile.resenas_count) || 0)),
     totalJobsDone: completedJobsFromPayload(profile, 'total_jobs_done') ?? 0,

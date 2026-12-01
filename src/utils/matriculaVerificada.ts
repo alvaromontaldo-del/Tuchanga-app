@@ -90,6 +90,20 @@ export const MATRICULA_OFICIO_CATALOG: Record<
 export const MATRICULA_DELETE_APPROVED_WARNING =
   'Si borrás esta foto aprobada y cargás otra, la vamos a tener que volver a revisar.';
 
+/**
+ * #219: con la matrícula de un oficio aprobada, número, entidad y fotos quedan bloqueados.
+ * Se habilitan solo con el botón «Editar matrícula» (el cambio vuelve a revisión, ver #77).
+ */
+export const MATRICULA_EDITAR_AVISO =
+  'Si cambiás el número, la entidad o las fotos, lo nuevo se vuelve a revisar. Lo que ya está aprobado se conserva hasta entonces.';
+
+export function matriculaBloqueada(
+  row: { status?: string | null } | null | undefined,
+  editando: boolean,
+): boolean {
+  return row?.status === 'aprobada' && !editando;
+}
+
 export type MyMatriculaFoto = {
   id: string;
   status: MatriculaFotoStatus;

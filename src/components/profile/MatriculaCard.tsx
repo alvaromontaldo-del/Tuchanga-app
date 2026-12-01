@@ -11,7 +11,9 @@ import {
 } from '../../services/matriculaVerificadaSupabase';
 import {
   MATRICULA_DELETE_APPROVED_WARNING,
+  MATRICULA_EDITAR_AVISO,
   MATRICULA_OFICIO_CATALOG,
+  matriculaBloqueada,
   matriculaDraftProblem,
   matriculaRoom,
   problemaEnvioMatriculaOficio,
@@ -117,6 +119,8 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
   const [photos, setPhotos] = useState<DraftPhoto[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [editando, setEditando] = useState(false);
+  const bloqueada = matriculaBloqueada(row, editando);
 
   useEffect(() => {
     setNumero(row?.numero ?? '');
@@ -148,6 +152,13 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
   const saved = row?.fotos.length ?? 0;
   const room = matriculaRoom(saved, photos.length);
   const verificada = row?.verificada === true;
+
+  function cancelarEdicion() {
+    setNumero(row?.numero ?? '');
+    setEntidad(row?.entidad ?? '');
+    setPhotos([]);
+    setEditando(false);
+  }
 
   function addUris(uris: string[]) {
     const incoming = uris.map((uri) => uri.trim()).filter(Boolean);
@@ -226,6 +237,7 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
         uris: photos.map((photo) => photo.uri),
       });
       setPhotos([]);
+      setEditando(false);
       await onReload();
       toast.success(
         identidadNueva
@@ -317,7 +329,7 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
         autoCapitalize="characters"
         autoCorrect={false}
         maxLength={40}
-        editable={puedeCargar && !busy}
+        editable={puedeCargar && !busy && !bloqueada}
         placeholder="Ej.: 12345"
         placeholderTextColor={colors.textSecondary}
         containerStyle={styles.field}
@@ -328,7 +340,7 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
         onChangeText={setEntidad}
         autoCorrect={false}
         maxLength={80}
-        editable={puedeCargar && !busy}
+        editable={puedeCargar && !busy && !bloqueada}
         placeholder="Ej.: Gobierno de la Ciudad"
         placeholderTextColor={colors.textSecondary}
         containerStyle={styles.field}
@@ -343,7 +355,7 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
             status={foto.status}
             label={`Quitar foto ${FOTO_LABEL[foto.status].toLowerCase()}`}
             busy={busy}
-            onRemove={() => removeSaved(foto)}
+            onRemove={bloqueada ? undefined : () => removeSaved(foto)}
           />
         ))}
         {photos.map((photo) => (
@@ -355,15 +367,30 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
             onRemove={() => setPhotos((prev) => prev.filter((item) => item.id !== photo.id))}
           />
         ))}
-        {Array.from({ length: room }, (_, index) => (
+        {Array.from({ length: bloqueada ? 0 : room }, (_, index) => (
           <View key={`empty-${index}`} style={styles.photoEmpty}>
             <Ionicons name="image-outline" size={18} color="#C4B39A" />
           </View>
         ))}
       </View>
 
-      {puedeCargar ? (
+      {bloqueada ? (
         <>
+          <Text style={styles.hint}>La matrícula está aprobada y bloqueada. {MATRICULA_EDITAR_AVISO}</Text>
+          <Pressable
+            onPress={() => setEditando(true)}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel={`Editar matrícula de ${catalog.titulo}`}
+            style={({ pressed }) => [styles.secondary, styles.editBtn, (pressed || busy) && styles.pressed]}
+          >
+            <Ionicons name="create-outline" size={18} color="#2C2416" />
+            <Text style={styles.secondaryText}>Editar matrícula</Text>
+          </Pressable>
+        </>
+      ) : puedeCargar ? (
+        <>
+          {editando ? <Text style={styles.hint}>{MATRICULA_EDITAR_AVISO}</Text> : null}
           <View style={styles.actions}>
             <Pressable
               onPress={() => void onCamera()}
@@ -395,6 +422,17 @@ export function MatriculaCard({ oficio, row, puedeCargar, onReload }: Props) {
           >
             <Text style={styles.primaryText}>{busy ? 'Subiendo…' : 'Enviar a revisión'}</Text>
           </Pressable>
+          {editando ? (
+            <Pressable
+              onPress={cancelarEdicion}
+              disabled={busy}
+              accessibilityRole="button"
+              accessibilityLabel={`Cancelar la edición de la matrícula de ${catalog.titulo}`}
+              style={({ pressed }) => [styles.secondary, styles.editBtn, (pressed || busy) && styles.pressed]}
+            >
+              <Text style={styles.secondaryText}>Cancelar</Text>
+            </Pressable>
+          ) : null}
         </>
       ) : (
         <Text style={styles.hint}>
@@ -519,6 +557,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: 'rgba(243, 230, 212, 0.35)',
   },
+  editBtn: { marginTop: spacing.md, alignSelf: 'flex-start' },
   actions: { marginTop: spacing.md, flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   secondary: {
     flexDirection: 'row',

@@ -10,7 +10,11 @@ import { TextLink } from '../../components/common/TextLink';
 
 import { useAppToast } from '../../components/toast/toast';
 
-import { RECOVERY_OTP_TTL_MS } from '../../config/passwordRecovery';
+import {
+  RECOVERY_OTP_TTL_MS,
+  formatRecoveryOtpCountdown,
+  isRecoveryOtpLocked,
+} from '../../config/passwordRecovery';
 
 import { useAuth } from '../../context/AuthContext';
 
@@ -54,18 +58,6 @@ type Props = AuthStackScreenProps<'ResetPassword'>;
 
 
 
-function formatCountdown(totalSec: number): string {
-
-  const m = Math.floor(totalSec / 60);
-
-  const s = totalSec % 60;
-
-  return `${m}:${String(s).padStart(2, '0')}`;
-
-}
-
-
-
 /**
 
  * Paso 2 recuperación: verifyOtp (recovery) + updateUser, o solo updateUser si llegó por deep link.
@@ -101,6 +93,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
     Math.ceil(getRecoveryResendCooldownMs() / 1000),
 
   );
+
+  const [failedOtpAttempts, setFailedOtpAttempts] = useState(0);
 
   const [otpExpiresAt, setOtpExpiresAt] = useState(otpSentAt + RECOVERY_OTP_TTL_MS);
 
@@ -174,6 +168,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
   const otpExpired = !verifiedViaLink && otpRemainingSec <= 0;
 
+  const otpLocked = !verifiedViaLink && isRecoveryOtpLocked(failedOtpAttempts);
+
 
 
   function validate(): boolean {
@@ -198,7 +194,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
     }
 
-    if (!verifiedViaLink && otpExpired) {
+    if (!verifiedViaLink && otpLocked) {
+      setOtpError('Superaste los intentos. Usá «Reenviar código» para recibir uno nuevo.');
+      ok = false;
+    } else if (!verifiedViaLink && otpExpired) {
 
       setOtpError('El código venció. Usá «Reenviar código» para recibir uno nuevo.');
 
@@ -280,6 +279,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
       } else {
 
+        if (!verifiedViaLink && result.code === 'otp_rejected') {
+          setFailedOtpAttempts((n) => n + 1);
+        }
+
         setSubmitError(result.message);
 
         toast.error(result.message, 'Error', { durationMs: 4200 });
@@ -311,6 +314,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
       if (result.ok) {
 
         setOtp('');
+
+        setFailedOtpAttempts(0);
 
         setSubmitError('');
 
@@ -378,11 +383,15 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
           <Text style={styles.hint}>
 
-            {otpExpired
+            {otpLocked
+
+              ? 'Superaste los intentos con este código. Pedí uno nuevo con «Reenviar código».'
+
+              : otpExpired
 
               ? 'El código anterior venció. Pedí uno nuevo con «Reenviar código».'
 
-              : `Código válido por ${formatCountdown(otpRemainingSec)} (usá el último email recibido).`}
+              : `Código válido por ${formatRecoveryOtpCountdown(otpRemainingSec)} (usá el último email recibido).`}
 
           </Text>
 

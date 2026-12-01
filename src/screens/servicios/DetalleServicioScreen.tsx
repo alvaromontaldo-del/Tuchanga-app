@@ -670,7 +670,7 @@ export function DetalleServicioScreen() {
           </Text>
         ) : null}
 
-        {myRole === 'cliente' && row.estado_trabajo === 'precio_cotizado' ? (
+        {myRole === 'cliente' && row.estado_trabajo === 'precio_cotizado' && !chatWriteLocked ? (
           <View style={styles.actions}>
             <Pressable
               style={[styles.btnGhost, busy && styles.btnDisabled]}
