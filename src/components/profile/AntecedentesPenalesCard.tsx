@@ -254,8 +254,8 @@ export function AntecedentesPenalesCard() {
         </Pressable>
 
         <Text style={styles.hint}>
-          Foto o PDF. La foto se comprime para ocupar poco lugar y que se siga leyendo. El PDF no
-          puede pasar de 2 MB. Si lo volvés a enviar, se borra el archivo anterior.
+          Foto o PDF. El PDF no puede pasar de 2 MB. Si lo volvés a enviar, se borra el archivo
+          anterior.
         </Text>
 
         {loading ? (

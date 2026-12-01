@@ -10,7 +10,10 @@ import { TextLink } from '../../components/common/TextLink';
 
 import { useAppToast } from '../../components/toast/toast';
 
-import { RECOVERY_OTP_TTL_MS } from '../../config/passwordRecovery';
+import {
+  RECOVERY_OTP_TTL_MS,
+  isRecoveryOtpLocked,
+} from '../../config/passwordRecovery';
 
 import { useAuth } from '../../context/AuthContext';
 
@@ -102,6 +105,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
   );
 
+  const [failedOtpAttempts, setFailedOtpAttempts] = useState(0);
+
   const [otpExpiresAt, setOtpExpiresAt] = useState(otpSentAt + RECOVERY_OTP_TTL_MS);
 
   const [nowTick, setNowTick] = useState(Date.now());
@@ -174,6 +179,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
   const otpExpired = !verifiedViaLink && otpRemainingSec <= 0;
 
+  const otpLocked = !verifiedViaLink && isRecoveryOtpLocked(failedOtpAttempts);
+
 
 
   function validate(): boolean {
@@ -198,7 +205,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
     }
 
-    if (!verifiedViaLink && otpExpired) {
+    if (!verifiedViaLink && otpLocked) {
+      setOtpError('Superaste los intentos. Usá «Reenviar código» para recibir uno nuevo.');
+      ok = false;
+    } else if (!verifiedViaLink && otpExpired) {
 
       setOtpError('El código venció. Usá «Reenviar código» para recibir uno nuevo.');
 
@@ -280,6 +290,10 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
       } else {
 
+        if (!verifiedViaLink && result.code === 'otp_rejected') {
+          setFailedOtpAttempts((n) => n + 1);
+        }
+
         setSubmitError(result.message);
 
         toast.error(result.message, 'Error', { durationMs: 4200 });
@@ -311,6 +325,8 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
       if (result.ok) {
 
         setOtp('');
+
+        setFailedOtpAttempts(0);
 
         setSubmitError('');
 
@@ -378,7 +394,11 @@ export function ResetPasswordScreen({ navigation, route }: Props) {
 
           <Text style={styles.hint}>
 
-            {otpExpired
+            {otpLocked
+
+              ? 'Superaste los intentos con este código. Pedí uno nuevo con «Reenviar código».'
+
+              : otpExpired
 
               ? 'El código anterior venció. Pedí uno nuevo con «Reenviar código».'
 

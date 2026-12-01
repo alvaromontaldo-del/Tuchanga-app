@@ -25,7 +25,7 @@ export const SIGNUP_ROLE_SCREEN_OPTIONS: SignupRoleScreenOption[] = [
   {
     id: 'commerce',
     title: 'Comercio',
-    description: 'Vendé materiales a profesionales',
+    description: 'Vendé materiales a los usuarios de YaChanga',
     icon: 'storefront-outline',
   },
 ];

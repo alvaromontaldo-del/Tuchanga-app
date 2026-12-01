@@ -15,7 +15,6 @@ import {
   type MyMatriculasBundle,
 } from '../../utils/matriculaVerificada';
 import { MatriculaCard, MatriculaCardsLoading } from './MatriculaCard';
-import { MatriculaLegadoCard } from './MatriculaLegadoCard';
 
 type Props = {
   savedTrades: MatriculaTradeRef[];
@@ -61,7 +60,7 @@ export function MatriculasPorOficio({ savedTrades, mode }: Props) {
     row: bundle.oficios.find((item) => item.oficio === code) ?? null,
   }));
 
-  if (mode === 'hidden' && (loading || (cards.length === 0 && !bundle.legado))) return null;
+  if (mode === 'hidden' && (loading || cards.length === 0)) return null;
 
   return (
     <View style={styles.wrap}>
@@ -86,7 +85,6 @@ export function MatriculasPorOficio({ savedTrades, mode }: Props) {
               onReload={reload}
             />
           ))}
-          {bundle.legado ? <MatriculaLegadoCard row={bundle.legado} onReload={reload} /> : null}
         </>
       )}
     </View>

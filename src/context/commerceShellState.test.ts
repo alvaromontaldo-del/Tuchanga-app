@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isCommerceShell, shouldDemotePendingCommerceRole } from './commerceShellState';
+import { readFileSync } from 'node:fs';
+import {
+  canFetchMyStores,
+  isCommerceShell,
+  shouldDemotePendingCommerceRole,
+} from './commerceShellState';
 
 const authed = {
   isAuthed: true,
@@ -94,5 +99,39 @@ describe('shouldDemotePendingCommerceRole', () => {
         hasPendingStore: false,
       }),
     ).toBe(false);
+  });
+});
+
+describe('lectura de comercios justo después de ingresar (#186)', () => {
+  it('con el render viejo (sin sesión) y sin id nuevo no se puede leer', () => {
+    expect(
+      canFetchMyStores({ isAuthed: false, userId: undefined, supabaseConfigured: true }),
+    ).toBe(false);
+  });
+
+  it('con el id del usuario recién ingresado se lee aunque el render sea el viejo', () => {
+    expect(
+      canFetchMyStores({
+        isAuthed: false,
+        userId: undefined,
+        forUserId: 'u1',
+        supabaseConfigured: true,
+      }),
+    ).toBe(true);
+  });
+
+  it('con sesión activa se lee sin id extra, y sin Supabase nunca', () => {
+    expect(canFetchMyStores({ isAuthed: true, userId: 'u1', supabaseConfigured: true })).toBe(true);
+    expect(
+      canFetchMyStores({ isAuthed: true, userId: 'u1', forUserId: 'u1', supabaseConfigured: false }),
+    ).toBe(false);
+  });
+
+  it('el login pide los comercios con el id nuevo y el contexto no usa una lista vieja', () => {
+    const login = readFileSync('src/screens/auth/LoginScreen.tsx', 'utf8');
+    expect(login).toContain('refreshCommerce(user.id)');
+    const ctx = readFileSync('src/context/CommerceShellContext.tsx', 'utf8');
+    expect(ctx).toContain('storesRef.current');
+    expect(ctx).toContain('canFetchMyStores');
   });
 });

@@ -34,9 +34,14 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useFeed } from '../../context/FeedContext';
 import { useUserMode } from '../../context/UserModeContext';
+import { useCommerceShell } from '../../context/CommerceShellContext';
+import { ProfessionalRestorePanel } from '../../components/profile/ProfessionalRestorePanel';
+import { canRestoreProfessionalProfile, isProfessionalDeactivated } from '../../utils/professionalDeactivated';
 import type { AccountStackScreenProps } from '../../navigation/accountTypes';
 import {
   deactivateProfessionalProfileInSupabase,
+  fetchCurrentUserProfileFromSupabase,
+  restoreProfessionalProfileInSupabase,
   persistWorkerGeoToSupabase,
   persistWorkerJobsToSupabase,
   persistProfessionalDescriptionInSupabase,
@@ -226,8 +231,11 @@ export function WorkerABMScreen({ navigation }: Props) {
   const { setWorkerTrade } = useUserMode();
   const { user, replaceOrMergeUser } = useAuth();
   const { refresh: refreshFeed } = useFeed();
+  const { sessionRole, chooseSessionRole } = useCommerceShell();
   const toast = useAppToast();
   const userId = user?.id ?? null;
+  const deactivated = isProfessionalDeactivated(user);
+  const [restoring, setRestoring] = useState(false);
 
   const profileBase = useMemo(() => profileBaseFromUser(user), [user]);
   const savedMatriculaTrades = useMemo(
@@ -600,7 +608,7 @@ export function WorkerABMScreen({ navigation }: Props) {
   async function onDelete() {
     Alert.alert(
       'Dar de baja perfil profesional',
-      '¿Seguro que querés dar de baja tu perfil profesional?\n\nVas a conservar tu cuenta y vas a poder seguir usando la app como cliente, pero dejarás de aparecer en búsquedas como trabajador.\n\nAdemás, tus publicaciones dejarán de verse en el inicio (podés volver a crear tu perfil profesional más adelante).',
+      '¿Seguro que querés dar de baja tu perfil profesional?\n\nVas a conservar tu cuenta y vas a poder seguir usando la app como cliente, pero dejarás de aparecer en búsquedas como trabajador.\n\nAdemás, tus publicaciones dejarán de verse en el inicio y desaparecen Publicar y Agenda. Más adelante podés restaurar tu perfil profesional: se vuelve a acreditar desde cero.',
       [
         { text: 'Cancelar', style: 'cancel' },
         {
@@ -625,9 +633,21 @@ export function WorkerABMScreen({ navigation }: Props) {
                 await deleteWorkerProfile();
                 setWorkerTrade('Profesional');
                 // Apagar modo worker local (la fuente de verdad se refresca al volver a cargar perfil desde Supabase).
+                // Con backend, la cuenta pasa a vista de cliente: sin Mis publis, Mis trabajos, Publicar ni Agenda.
                 if (user) {
-                  replaceOrMergeUser({ ...(user as any), worker: undefined });
+                  replaceOrMergeUser({
+                    ...(user as any),
+                    worker: undefined,
+                    ...(isSupabaseConfigured()
+                      ? { professionalStatus: 'deactivated', professionalRestoreAllowed: true }
+                      : {}),
+                  });
                 }
+                // Si la sesión quedó en vista profesional, pasa a cliente (comercio no se toca).
+                if (sessionRole === 'professional') {
+                  void chooseSessionRole('client');
+                }
+                void refreshFeed().catch(() => undefined);
                 if (navigation.canGoBack()) navigation.goBack();
                 else navigation.navigate('MyAccount');
               } finally {
@@ -637,6 +657,77 @@ export function WorkerABMScreen({ navigation }: Props) {
           },
         },
       ],
+    );
+  }
+
+  async function onRestore() {
+    if (restoring) return;
+    setRestoring(true);
+    try {
+      await restoreProfessionalProfileInSupabase();
+      // Desde cero: se borra el borrador local y el formulario arranca vacío.
+      await deleteWorkerProfile();
+      setProfessionalDescription('');
+      setTrades([newTrade({ isPrimary: true })]);
+      setCoverageKm('10');
+      const fresh = await fetchCurrentUserProfileFromSupabase();
+      if (fresh) {
+        replaceOrMergeUser(fresh);
+      } else if (user) {
+        replaceOrMergeUser({
+          ...user,
+          worker: undefined,
+          professionalStatus: 'none',
+          professionalRestoreAllowed: false,
+        });
+      }
+      toast.success(
+        'Cargá tus oficios y tu zona: un administrador lo acredita de nuevo.',
+        'Perfil restaurado',
+        { durationMs: 4200 },
+      );
+    } catch (e) {
+      toast.error(
+        e instanceof Error ? e.message : 'No se pudo restaurar el perfil profesional.',
+        'No se pudo restaurar',
+        { durationMs: 4200 },
+      );
+    } finally {
+      setRestoring(false);
+    }
+  }
+
+  if (deactivated) {
+    return (
+      <AppScreen style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
+        <View style={styles.screenBody}>
+          <View style={styles.topBar}>
+            <Pressable
+              onPress={() => {
+                if (navigation.canGoBack()) navigation.goBack();
+                else navigation.navigate('MyAccount');
+              }}
+              hitSlop={12}
+              style={styles.backBtn}
+              accessibilityRole="button"
+              accessibilityLabel="Volver"
+            >
+              <Ionicons name="chevron-back" size={24} color={colors.text} />
+            </Pressable>
+            <Text style={styles.topBarTitle} numberOfLines={1}>
+              Perfil profesional
+            </Text>
+            <View style={{ width: 44 }} />
+          </View>
+          <ProfessionalRestorePanel
+            blockedByAdmin={!canRestoreProfessionalProfile(user)}
+            restoring={restoring}
+            onRestore={() => {
+              void onRestore();
+            }}
+          />
+        </View>
+      </AppScreen>
     );
   }
 

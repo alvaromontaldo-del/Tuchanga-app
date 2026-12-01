@@ -39,3 +39,19 @@ export function shouldDemotePendingCommerceRole(
     flags.sessionRole === 'commerce' && flags.hasPendingStore && !flags.hasApprovedStore
   );
 }
+
+/**
+ * ¿Se puede leer `my_stores` ahora? Justo después del login el contexto todavía
+ * tiene el render viejo (isAuthed=false, sin user): sin `forUserId` la lectura
+ * devolvía [] y el login elegía Profesional en vez de Comercio (#186).
+ */
+export function canFetchMyStores(input: {
+  isAuthed: boolean;
+  userId?: string | null;
+  forUserId?: string | null;
+  supabaseConfigured: boolean;
+}): boolean {
+  if (!input.supabaseConfigured) return false;
+  if (input.forUserId) return true;
+  return Boolean(input.isAuthed && input.userId);
+}

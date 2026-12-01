@@ -15,7 +15,7 @@ describe('pantalla para elegir cómo registrarse', () => {
     expect(SIGNUP_ROLE_SCREEN_OPTIONS.map((option) => option.description)).toEqual([
       'Buscá y contratá profesionales',
       'Ofrecé tus servicios',
-      'Vendé materiales a profesionales',
+      'Vendé materiales a los usuarios de YaChanga',
     ]);
   });
 

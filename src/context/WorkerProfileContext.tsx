@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from './AuthContext';
+import { isProfessionalDeactivated } from '../utils/professionalDeactivated';
 
 export type WorkerTrade = {
   id: string;
@@ -159,6 +160,7 @@ async function webRemove(key: string) {
 export function WorkerProfileProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const professionalDeactivated = isProfessionalDeactivated(user);
   const [workerProfile, setWorkerProfile] = useState<WorkerProfile | null>(null);
 
   useEffect(() => {
@@ -183,6 +185,26 @@ export function WorkerProfileProvider({ children }: { children: React.ReactNode 
       mounted = false;
     };
   }, [userId]);
+
+  // Baja del perfil profesional (desde la app, otro dispositivo o un admin):
+  // el borrador local ya no vale. Restaurar arranca de cero.
+  useEffect(() => {
+    if (!userId || !professionalDeactivated) return;
+    let mounted = true;
+    (async () => {
+      const key = storageKeyForUser(userId);
+      try {
+        if (Platform.OS === 'web') await webRemove(key);
+        else await AsyncStorage.removeItem(key);
+      } catch {
+        /* ignore */
+      }
+      if (mounted) setWorkerProfile(null);
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [userId, professionalDeactivated]);
 
   async function saveWorkerProfile(profile: WorkerProfile) {
     if (!userId) throw new Error('No hay sesión iniciada.');
@@ -213,14 +235,14 @@ export function WorkerProfileProvider({ children }: { children: React.ReactNode 
   const value = useMemo(
     () => ({
       workerProfile,
-      isWorkerRegistered: Boolean(workerProfile),
+      isWorkerRegistered: Boolean(workerProfile) && !professionalDeactivated,
       saveWorkerProfile,
       deleteWorkerProfile,
     }),
     // `saveWorkerProfile`/`deleteWorkerProfile` cierran sobre `userId`.
     // Si no incluimos `userId`, el consumidor puede quedarse con una versión vieja (p.ej. userId=null)
     // y fallar con "No hay sesión iniciada" aunque la sesión exista.
-    [workerProfile, userId],
+    [workerProfile, userId, professionalDeactivated],
   );
 
   return (

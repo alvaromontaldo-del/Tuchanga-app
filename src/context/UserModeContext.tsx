@@ -1,9 +1,10 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useAuth } from './AuthContext';
 import { useWorkerProfile } from './WorkerProfileContext';
+import { isProfessionalDeactivated } from '../utils/professionalDeactivated';
 
 type UserModeContextValue = {
-  /** True si el usuario tiene servicios registrados (puede publicar). */
+  /** True si el usuario tiene servicios registrados (puede publicar). Con baja profesional es false. */
   isWorker: boolean;
   /** Oficio mostrado en publicaciones propias (mock hasta perfil real) */
   workerTrade: string;
@@ -19,10 +20,12 @@ export function UserModeProvider({ children }: { children: React.ReactNode }) {
 
   const isWorker = useMemo(() => {
     if (!isAuthed) return false;
+    // Baja del perfil profesional: vista de cliente, sin publicar ni agenda. Comercio no se toca.
+    if (isProfessionalDeactivated(user)) return false;
     if (isWorkerRegistered) return true; // perfil profesional guardado localmente (este dispositivo)
     // Fallback multi-dispositivo: si Supabase trajo jobs + coverage, también es trabajador.
     return Boolean(user?.worker?.trades?.length && (user.worker.coverageKm ?? 0) > 0);
-  }, [isAuthed, isWorkerRegistered, user?.worker?.coverageKm, user?.worker?.trades?.length]);
+  }, [isAuthed, isWorkerRegistered, user?.professionalStatus, user?.worker?.coverageKm, user?.worker?.trades?.length]);
 
   useEffect(() => {
     // Sincronizar oficio principal para UI (mock) cuando se registra/edita.

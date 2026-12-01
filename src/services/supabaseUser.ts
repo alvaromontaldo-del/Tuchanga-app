@@ -749,6 +749,8 @@ export async function fetchAuthUserFromSupabase(user: User): Promise<AuthUser> {
   }
 
   const { lat, lng } = parseGeographyPoint(profile.location);
+  const proStatus = await fetchMyProfessionalStatus();
+  const professionalDeactivated = proStatus?.status === 'deactivated';
 
   // Compat: si el schema todavía no tiene `photo_urls`, reintentamos sin esa columna.
   type JobRow = {
@@ -812,7 +814,7 @@ export async function fetchAuthUserFromSupabase(user: User): Promise<AuthUser> {
   const primary = trades.find((t) => t.isPrimary);
 
   const worker =
-    trades.length > 0 && profile.coverage_km != null
+    !professionalDeactivated && trades.length > 0 && profile.coverage_km != null
       ? {
           coverageKm: profile.coverage_km,
           primaryTradeName: primary?.name ?? trades[0].name,
@@ -820,14 +822,9 @@ export async function fetchAuthUserFromSupabase(user: User): Promise<AuthUser> {
         }
       : undefined;
 
-  const tradeFallback =
-    primary?.details?.trim() ||
-    trades.find((t) => t.details?.trim())?.details?.trim() ||
-    undefined;
-
+  // #217: la descripción profesional NO se completa con las descripciones de los oficios.
   const professionalDescription = resolveProfessionalDescription({
     professionalDescription: profile.professional_description,
-    tradeFallback,
   });
 
   const nombre = profile.nombre ?? '';
@@ -870,6 +867,8 @@ export async function fetchAuthUserFromSupabase(user: User): Promise<AuthUser> {
       typeof profile.birth_date === 'string' && profile.birth_date.trim()
         ? profile.birth_date.trim()
         : undefined,
+    professionalStatus: proStatus?.status,
+    professionalRestoreAllowed: proStatus ? proStatus.canRestore : undefined,
   };
 }
 
@@ -1119,6 +1118,51 @@ async function persistSignUpTrades(
   }));
   const { error: je2 } = await supabase.from('jobs').insert(legacyRows);
   if (je2) throw je2;
+}
+
+export type MyProfessionalStatus = {
+  status: string;
+  deactivatedBy: 'user' | 'admin' | null;
+  canRestore: boolean;
+};
+
+/**
+ * Estado profesional propio (RPC get_my_professional_status).
+ * Devuelve null si el RPC falla: la app sigue como antes, nunca se rompe el perfil.
+ */
+export async function fetchMyProfessionalStatus(): Promise<MyProfessionalStatus | null> {
+  try {
+    const sb = getSupabaseClient();
+    const { data, error } = await sb.rpc('get_my_professional_status');
+    if (error || !data || typeof data !== 'object') return null;
+    const row = data as Record<string, unknown>;
+    const status = typeof row.status === 'string' && row.status.trim() ? row.status.trim() : 'none';
+    const by = row.deactivated_by === 'admin' ? 'admin' : row.deactivated_by === 'user' ? 'user' : null;
+    return { status, deactivatedBy: by, canRestore: row.can_restore === true };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * «Restaurar perfil»: deja la cuenta sin perfil profesional (sin oficios ni aprobación anterior)
+ * para volver a cargarlo y pasar por la acreditación desde cero.
+ */
+export async function restoreProfessionalProfileInSupabase(): Promise<void> {
+  const sb = getSupabaseClient();
+  await sb.auth.getSession();
+  const { error } = await sb.rpc('restore_professional_profile');
+  if (!error) return;
+  const msg = (error.message ?? '').toLowerCase();
+  if (msg.includes('restore_blocked_admin')) {
+    throw new Error(
+      'Tu perfil profesional fue dado de baja por el equipo de YaChanga. Escribinos para reactivarlo.',
+    );
+  }
+  if (msg.includes('email_not_confirmed')) {
+    throw new Error('Confirmá tu correo para poder restaurar tu perfil profesional.');
+  }
+  throw error;
 }
 
 export async function deactivateProfessionalProfileInSupabase(): Promise<void> {

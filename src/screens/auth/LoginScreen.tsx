@@ -104,7 +104,8 @@ export function LoginScreen({ navigation, route }: Props) {
 
   async function enterAfterSignIn(user: AuthUser) {
     await setSession(user, true);
-    const stores = await refreshCommerce();
+    // El `refresh` de este render es del estado sin sesión: se lo pide con el id recién ingresado.
+    const stores = await refreshCommerce(user.id);
     const hasStore = stores.some((s) => COMMERCE_SHELL_STATUSES.has(s.status));
     const hasPendingOnly =
       !hasStore && stores.some((s) => s.status === 'pending_approval');

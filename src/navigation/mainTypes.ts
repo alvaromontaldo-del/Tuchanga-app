@@ -100,6 +100,8 @@ export type AccountStackParamList = {
   UserProfile: undefined;
   EditRegistration: undefined;
   WorkerABM: undefined;
+  /** #188: alta de comercio desde el Perfil (misma pantalla que el shell Comercio). */
+  RegisterStore: undefined;
   MyJobs: undefined;
   MyWorkOrders: undefined;
   ContractedWorkOrders: undefined;
