@@ -79,6 +79,18 @@ function rpcPayload(overrides?: {
 }
 
 describe('mapPublicWorkerRpcPayload', () => {
+  it('#217: sin descripción profesional, «Sobre» queda vacío y no copia los oficios', () => {
+    const profile = mapPublicWorkerRpcPayload(rpcPayload({ descripcion: '' }));
+    expect(profile?.professionalDescription).toBe('');
+    const blank = mapPublicWorkerRpcPayload(rpcPayload({ descripcion: '   ' }));
+    expect(blank?.professionalDescription).toBe('');
+    // Las descripciones de los oficios siguen en cada oficio.
+    expect(profile?.trades.length).toBeGreaterThan(0);
+    for (const t of profile?.trades ?? []) {
+      expect(profile?.professionalDescription).not.toContain(t.description);
+    }
+  });
+
   it('arma el perfil con nombre de pila y oficios, sin el apellido', () => {
     const profile = mapPublicWorkerRpcPayload(rpcPayload());
     expect(profile).toMatchObject({

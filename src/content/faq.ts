@@ -90,7 +90,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
     id: 'baja-profesional',
     question: '¿Puedo dar de baja el perfil de profesional?',
     answer:
-      'Sí. En Editar perfil profesional está «Dar de baja». La cuenta sigue y se puede usar la app como cliente. El perfil deja de aparecer en las búsquedas y las publicaciones dejan de verse en el inicio. Más adelante se puede volver a crear el perfil profesional.',
+      'Sí. En Editar perfil profesional está «Dar de baja». La cuenta sigue y se usa la app solo como cliente: desaparecen Publicar, Agenda, Mis publicaciones y Mis trabajos. El perfil deja de aparecer en las búsquedas y las publicaciones dejan de verse en el inicio. Más adelante podés tocar «Restaurar perfil profesional» en Perfil: se vuelve a acreditar desde cero.',
   },
   {
     id: 'notificaciones',

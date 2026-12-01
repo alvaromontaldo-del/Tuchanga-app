@@ -2252,7 +2252,7 @@ export function ChatScreen({
                     <Text style={styles.quoteBadgeText}>{countLabel}</Text>
                   </View>
                 </View>
-                {requestId ? (
+                {requestId && !chatWriteLocked ? (
                   <Pressable
                     style={({ pressed }) => [
                       styles.quoteBtn,
@@ -2419,7 +2419,7 @@ export function ChatScreen({
                     </Pressable>
                   ) : null}
 
-                  {q.status !== 'rejected' ? (
+                  {q.status !== 'rejected' && !chatWriteLocked ? (
                     <Pressable
                       style={({ pressed }) => [
                         styles.quoteBtn,
@@ -2438,7 +2438,7 @@ export function ChatScreen({
                     </Pressable>
                   ) : null}
 
-                  {participants?.myRole === 'cliente' && q.status === 'pending' ? (
+                  {participants?.myRole === 'cliente' && q.status === 'pending' && !chatWriteLocked ? (
                     <View style={styles.quoteActions}>
                       <Pressable
                         style={({ pressed }) => [
@@ -2629,6 +2629,10 @@ export function ChatScreen({
             </Text>
           </View>
         ) : null}
+        {/* Chat bloqueado (#221): solo queda el aviso y, para el cliente, «Dejar reseña».
+            Ninguna otra barra de acción (pagar, agenda, conformidad, saldo, finalizar). */}
+        {chatWriteLocked ? null : (
+        <>
         {isSupabaseConfigured() && !chatWriteLocked && revisitConfirmadaVisible && revisitConfirmada && job ? (
           <View style={styles.completeBar}>
             <View style={styles.payBarText}>
@@ -3032,6 +3036,9 @@ export function ChatScreen({
             ) : null}
           </View>
         ) : null}
+
+        </>
+        )}
 
         {isSupabaseConfigured() && showReviewForm && job && participants?.myRole === 'cliente' ? (
           <View style={styles.reviewCard}>
@@ -3996,6 +4003,7 @@ export function ChatScreen({
                   <Ionicons name="ellipsis-vertical" size={20} color={colors.textSecondary} />
                 </Pressable>
               ) : null}
+              {chatWriteLocked ? null : (
               <Pressable
                 onPress={() => setConfirmDelete(true)}
                 accessibilityRole="button"
@@ -4005,6 +4013,7 @@ export function ChatScreen({
               >
                 <Ionicons name="trash-outline" size={20} color={colors.textSecondary} />
               </Pressable>
+              )}
             </View>
           </View>
           {distanceCaption ? (
@@ -4024,7 +4033,7 @@ export function ChatScreen({
           ) : null}
         </View>
 
-        {participants?.myRole === 'cliente' ? (
+        {participants?.myRole === 'cliente' && !chatWriteLocked ? (
           <JobAddressBanner
             conversationId={conversationId}
             estadoPago={job?.estado_pago}

@@ -277,6 +277,14 @@ export type AuthUser = {
 
   /** Fecha de nacimiento ISO (YYYY-MM-DD) */
   birthDate?: string;
+
+  /**
+   * Estado profesional en el servidor (`get_my_professional_status`).
+   * `deactivated` = el perfil profesional está dado de baja: la cuenta se ve solo como cliente.
+   */
+  professionalStatus?: string;
+  /** Solo con baja propia: se puede restaurar desde la app. Con baja de un admin, no. */
+  professionalRestoreAllowed?: boolean;
 };
 
 export type AuthFailureReason = 'error' | 'email_confirmation' | 'identity_taken' | 'account_deactivated';

@@ -64,7 +64,7 @@ function mapSupabaseAuthError(raw: string, code?: string, status?: number): stri
 
 export type PasswordOpResult =
   | { ok: true; message: string; user?: AuthUser }
-  | { ok: false; message: string; code?: 'email_not_registered' | 'rate_limited' };
+  | { ok: false; message: string; code?: 'email_not_registered' | 'rate_limited' | 'otp_rejected' };
 
 /** Limpia sesión local antes de verifyOtp (no bloquea el envío del email). */
 async function clearLocalAuthSessionForRecovery(): Promise<void> {
@@ -276,7 +276,16 @@ export async function verifyRecoveryOtpAndSetPassword(params: {
     });
     if (verifyError) {
       const { message, status, code } = authErrorFields(verifyError);
-      return { ok: false, message: mapSupabaseAuthError(message, code, status) };
+      const rateLimited =
+        code === 'over_email_send_rate_limit' ||
+        code === 'over_request_rate_limit' ||
+        status === 429;
+      return {
+        ok: false,
+        message: mapSupabaseAuthError(message, code, status),
+        // Código incorrecto/vencido: la pantalla lo cuenta para el límite de intentos.
+        code: rateLimited ? 'rate_limited' : 'otp_rejected',
+      };
     }
 
     const authUser = data.user;

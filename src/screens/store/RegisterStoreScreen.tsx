@@ -20,7 +20,6 @@ import { useAuth } from '../../context/AuthContext';
 import { useCommerceShell } from '../../context/CommerceShellContext';
 import { showPendingCommerceNoticeOnce } from '../../context/pendingCommerceNotice';
 import { navigateToInicioTab } from '../../navigation/openAuthModal';
-import type { CommerceStackParamList } from '../../navigation/mainTypes';
 import {
   fetchStoreRubrosCatalog,
   registerMyStore,
@@ -30,14 +29,15 @@ import {
   defaultStoreWeekSchedule,
   type StoreDaySchedule,
 } from '../../utils/storeOpeningHours';
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
-
-type Props = NativeStackScreenProps<CommerceStackParamList, 'RegisterStore'>;
+import { useNavigation, type NavigationProp, type ParamListBase } from '@react-navigation/native';
 
 /**
  * Alta de comercio del usuario → queda en pending_approval hasta que admin apruebe.
+ * Se abre desde el shell Comercio y desde el Perfil de un cliente/profesional (#188),
+ * por eso no depende de la lista de rutas de un stack en particular.
  */
-export function RegisterStoreScreen({ navigation }: Props) {
+export function RegisterStoreScreen() {
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
   const toast = useAppToast();
   const { user } = useAuth();
   const { refresh: refreshCommerceShell, chooseSessionRole } = useCommerceShell();
@@ -112,12 +112,19 @@ export function RegisterStoreScreen({ navigation }: Props) {
       if (created.status === 'pending_approval') {
         showPendingCommerceNoticeOnce(user?.id);
         await chooseSessionRole('client');
+        // Desde el Perfil: cerrar el formulario para que al volver no quede el alta ya enviada.
+        if (navigation.getState()?.routeNames?.includes('MyAccount') && navigation.canGoBack()) {
+          navigation.goBack();
+        }
         setTimeout(() => navigateToInicioTab(), 0);
-      } else {
+      } else if (navigation.getState()?.routeNames?.includes('StoreMaterialRequests')) {
         navigation.reset({
           index: 0,
           routes: [{ name: 'StoreMaterialRequests' }],
         });
+      } else {
+        // Desde el Perfil: el comercio ya quedó habilitado, entra al módulo.
+        await chooseSessionRole('commerce');
       }
     } catch (e) {
       toast.error(e instanceof Error ? e.message : 'No se pudo registrar el comercio.', 'Error');
@@ -148,7 +155,7 @@ export function RegisterStoreScreen({ navigation }: Props) {
       >
         <Text style={styles.lead}>
           Completá los datos de tu local. Un administrador revisará el alta antes de que puedas
-          recibir listas de materiales.
+          recibir listas de materiales. Tu prueba gratis empieza cuando lo aprobemos.
         </Text>
 
         <AppTextInput

@@ -1,13 +1,10 @@
 /**
  * Texto de la ficha profesional. Vive solo en profiles.professional_description.
- * Si todavía no hay texto, se muestra el detalle del oficio.
+ * #217: nunca se completa con la descripción de un oficio; si está vacío, queda vacío.
  */
 export function resolveProfessionalDescription(input: {
   professionalDescription?: string | null;
-  tradeFallback?: string | null;
 }): string | undefined {
   const written = (input.professionalDescription ?? '').trim();
-  if (written) return written;
-  const trade = (input.tradeFallback ?? '').trim();
-  return trade || undefined;
+  return written || undefined;
 }

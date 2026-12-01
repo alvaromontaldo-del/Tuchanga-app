@@ -7,17 +7,23 @@ function read(path: string) {
 }
 
 describe('descripción profesional del alta', () => {
-  it('usa professional_description y, si no hay, el oficio', () => {
-    expect(
-      resolveProfessionalDescription({
-        professionalDescription: '  Arreglo caños  ',
-        tradeFallback: 'oficio',
-      }),
-    ).toBe('Arreglo caños');
-    expect(
-      resolveProfessionalDescription({ professionalDescription: '', tradeFallback: 'Plomero: pérdidas' }),
-    ).toBe('Plomero: pérdidas');
+  it('usa solo professional_description; vacío queda vacío (#217)', () => {
+    expect(resolveProfessionalDescription({ professionalDescription: '  Arreglo caños  ' })).toBe(
+      'Arreglo caños',
+    );
     expect(resolveProfessionalDescription({ professionalDescription: '   ' })).toBeUndefined();
+    expect(resolveProfessionalDescription({ professionalDescription: null })).toBeUndefined();
+  });
+
+  it('#217: ni el editor ni el perfil público completan con la descripción de un oficio', () => {
+    const user = read('src/services/supabaseUser.ts');
+    expect(user).not.toContain('tradeFallback');
+    const pub = read('src/services/workerProfileSupabase.ts');
+    expect(pub).not.toMatch(/trades\.map\(\(t\) => `\$\{t\.title\}: \$\{t\.description\}`\)/);
+    expect(pub).not.toContain('Profesional registrado en YaChanga');
+    const screen = read('src/screens/home/WorkerProfileScreen.tsx');
+    // El título «Sobre …» solo aparece junto con la descripción profesional.
+    expect(screen).toMatch(/professionalDescription\?\.trim\(\) \? \(\s*<>\s*<Text style=\{styles\.sectionTitle\}>Sobre /);
   });
 
   it('el alta no lee ni escribe la columna bio', () => {

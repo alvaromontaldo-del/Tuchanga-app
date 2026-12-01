@@ -29,6 +29,7 @@ import { isSupabaseConfigured } from '../../config/supabase';
 import { useAuth } from '../../context/AuthContext';
 import { useCommerceShell } from '../../context/CommerceShellContext';
 import { useUserMode } from '../../context/UserModeContext';
+import { isProfessionalDeactivated } from '../../utils/professionalDeactivated';
 import { useWorkerProfile } from '../../context/WorkerProfileContext';
 import { fetchNominatimSuggestions, reverseNominatimPlace } from '../../config/nominatim';
 import {
@@ -109,7 +110,8 @@ export function EditRegistrationScreen({ navigation }: Props) {
   const { deleteWorkerProfile } = useWorkerProfile();
   const toast = useAppToast();
   const canDeleteClientAccount = showDeleteClientAccountButton({
-    sessionRole,
+    // Con la baja profesional la cuenta es solo cliente, aunque la sesión guardada diga «profesional».
+    sessionRole: isProfessionalDeactivated(user) && sessionRole === 'professional' ? 'client' : sessionRole,
     isWorker,
     isCommerceShell,
   });

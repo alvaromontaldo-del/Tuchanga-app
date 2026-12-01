@@ -15,6 +15,7 @@ import { ClientMaterialPickupsScreen } from '../screens/client/ClientMaterialPic
 import { EditRegistrationScreen } from '../screens/account/EditRegistrationScreen';
 import { UserProfileScreen } from '../screens/account/UserProfileScreen';
 import { WorkerABMScreen } from '../screens/account/WorkerABMScreen';
+import { RegisterStoreScreen } from '../screens/store/RegisterStoreScreen';
 import { FavoritesScreen } from '../screens/account/FavoritesScreen';
 import { ChangePasswordScreen } from '../screens/account/ChangePasswordScreen';
 import { FaqScreen } from '../screens/account/FaqScreen';
@@ -78,6 +79,14 @@ export function AccountStack() {
         }}
       />
       <Stack.Screen name="WorkerABM" component={WorkerABMScreen} />
+      <Stack.Screen
+        name="RegisterStore"
+        component={RegisterStoreScreen}
+        options={{
+          ...profileChildHeader,
+          title: 'Registrar comercio',
+        }}
+      />
       <Stack.Screen
         name="MyJobs"
         component={MyJobsScreen}

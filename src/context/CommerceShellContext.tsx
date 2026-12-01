@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
@@ -13,6 +14,7 @@ import { isSupabaseConfigured } from '../config/supabase';
 import { fetchMyStores } from '../services/storeQuotesSupabase';
 import type { MyStoreSummary } from '../types/materials';
 import {
+  canFetchMyStores,
   isCommerceShell as computeIsCommerceShell,
   shouldDemotePendingCommerceRole,
   type SessionRole,
@@ -50,7 +52,12 @@ type CommerceShellContextValue = {
   hasCommerceStore: boolean;
   /** True si hay local en pending_approval (aun no aprobado). */
   hasPendingCommerceStore: boolean;
-  refresh: () => Promise<MyStoreSummary[]>;
+  /**
+   * Vuelve a leer los comercios. Justo después de ingresar el contexto todavía
+   * puede tener el render viejo (sin sesión): pasá el id del usuario recién
+   * ingresado para que la lectura no se descarte.
+   */
+  refresh: (forUserId?: string) => Promise<MyStoreSummary[]>;
   enterCommerceIntent: () => Promise<void>;
   clearCommerceIntent: () => Promise<void>;
   chooseSessionRole: (role: SessionRole) => Promise<void>;
@@ -95,29 +102,53 @@ export function CommerceShellProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const refresh = useCallback(async () => {
-    setToken((n) => n + 1);
-    if (!isAuthed || !user?.id || !isSupabaseConfigured()) {
-      setStores([]);
-      return [] as MyStoreSummary[];
-    }
-    setLoading(true);
-    try {
-      const list = await fetchMyStores();
-      setStores(list);
-      return list;
-    } catch {
-      setStores([]);
-      return [] as MyStoreSummary[];
-    } finally {
-      setLoading(false);
-    }
-  }, [isAuthed, user?.id]);
+  // Siempre los comercios más nuevos, sin depender del render en el que se creó cada callback.
+  const storesRef = useRef<MyStoreSummary[]>([]);
+
+  const refresh = useCallback(
+    async (forUserId?: string) => {
+      setToken((n) => n + 1);
+      if (
+        !canFetchMyStores({
+          isAuthed,
+          userId: user?.id,
+          forUserId,
+          supabaseConfigured: isSupabaseConfigured(),
+        })
+      ) {
+        storesRef.current = [];
+        setStores([]);
+        return [] as MyStoreSummary[];
+      }
+      setLoading(true);
+      try {
+        let list: MyStoreSummary[];
+        try {
+          list = await fetchMyStores();
+        } catch (e) {
+          // Un fallo de red al ingresar no debe dejarnos sin comercio: un reintento.
+          if (!forUserId) throw e;
+          list = await fetchMyStores();
+        }
+        storesRef.current = list;
+        setStores(list);
+        return list;
+      } catch {
+        storesRef.current = [];
+        setStores([]);
+        return [] as MyStoreSummary[];
+      } finally {
+        setLoading(false);
+      }
+    },
+    [isAuthed, user?.id],
+  );
 
   useEffect(() => {
     let cancelled = false;
     async function run() {
       if (!isAuthed || !user?.id || !isSupabaseConfigured()) {
+        storesRef.current = [];
         setStores([]);
         setLoading(false);
         return;
@@ -125,9 +156,15 @@ export function CommerceShellProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       try {
         const list = await fetchMyStores();
-        if (!cancelled) setStores(list);
+        if (!cancelled) {
+          storesRef.current = list;
+          setStores(list);
+        }
       } catch {
-        if (!cancelled) setStores([]);
+        if (!cancelled) {
+          storesRef.current = [];
+          setStores([]);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -165,8 +202,9 @@ export function CommerceShellProvider({ children }: { children: ReactNode }) {
 
   const chooseSessionRole = useCallback(async (role: SessionRole) => {
     if (role === 'commerce') {
-      const approved = stores.some((st) => COMMERCE_SHELL_STATUSES.has(st.status));
-      const pendingOnly = !approved && stores.some((st) => st.status === COMMERCE_PENDING_STATUS);
+      const current = storesRef.current;
+      const approved = current.some((st) => COMMERCE_SHELL_STATUSES.has(st.status));
+      const pendingOnly = !approved && current.some((st) => st.status === COMMERCE_PENDING_STATUS);
       if (pendingOnly) {
         // El caller debe mostrar el Alert; acá no elevamos a shell comercio.
         return;
@@ -186,7 +224,7 @@ export function CommerceShellProvider({ children }: { children: ReactNode }) {
     } catch {
       /* ignore */
     }
-  }, [stores]);
+  }, []);
 
   const clearSessionRole = useCallback(async () => {
     setSessionRole(null);

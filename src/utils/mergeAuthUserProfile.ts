@@ -47,10 +47,21 @@ export function mergeAuthUserProfile(
     avatarUri: fresh.avatarUri?.trim() || ctx.avatarUri?.trim() || undefined,
     location: pickStr(fresh.location, ctx.location),
     locationDetails: pickStr(fresh.locationDetails, ctx.locationDetails),
-    professionalDescription: pickStr(fresh.professionalDescription, ctx.professionalDescription),
+    // Con el estado profesional confirmado por el servidor, la descripción es la del servidor
+    // (tras una baja o una restauración queda vacía, no se arrastra la anterior).
+    professionalDescription:
+      fresh.professionalStatus !== undefined
+        ? fresh.professionalDescription?.trim() || undefined
+        : pickStr(fresh.professionalDescription, ctx.professionalDescription),
     profileCreatedAt: fresh.profileCreatedAt ?? ctx.profileCreatedAt,
     baseLocation: mergeBaseLocation(ctx.baseLocation, fresh.baseLocation),
-    worker: fresh.worker ?? ctx.worker,
+    // Con la baja profesional confirmada por el servidor no se arrastra un worker viejo del contexto.
+    worker: fresh.professionalStatus === 'deactivated' ? undefined : fresh.worker ?? ctx.worker,
+    professionalStatus: fresh.professionalStatus ?? ctx.professionalStatus,
+    professionalRestoreAllowed:
+      fresh.professionalStatus !== undefined
+        ? fresh.professionalRestoreAllowed
+        : ctx.professionalRestoreAllowed,
     ratingAverage:
       typeof fresh.ratingAverage === 'number' ? fresh.ratingAverage : ctx.ratingAverage,
     reviewCount:
