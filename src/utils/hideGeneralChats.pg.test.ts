@@ -8,6 +8,7 @@ const MIGRATION = resolve(
   process.cwd(),
   'supabase/migrations/20260929220000_hide_general_chat_when_all_claims_closed.sql',
 );
+const T100 = resolve(process.cwd(), 'supabase/20261215_t100_garantia_dias.sql');
 const INICIAR = readFileSync(
   resolve(process.cwd(), 'supabase/migrations/20260925223000_iniciar_reclamo_garantia.sql'),
   'utf8',
@@ -126,6 +127,7 @@ CREATE TABLE public.contrataciones (
   claim_opened_at timestamptz,
   claim_marked_done_at timestamptz,
   claim_resolved_at timestamptz,
+  warranty_days integer,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -283,6 +285,8 @@ describe.skipIf(!postgresAvailable())('hide_pair_chats_if_done', () => {
     psqlScript(extractFunction(INICIAR, 'conversation_tiene_trabajo_vivo'));
     psqlScript(extractFunction(INICIAR, 'find_or_create_conversation'));
     psqlScript(readFileSync(MIGRATION, 'utf8'));
+    // T100: el texto del cierre usa los días de garantía reales del trabajo.
+    psqlScript(readFileSync(T100, 'utf8'));
     psql(
       `INSERT INTO public.profiles (id, professional_status)
        VALUES ('${CLIENT}', 'none'), ('${WORKER}', 'accepted');`,
@@ -486,5 +490,62 @@ describe.skipIf(!postgresAvailable())('hide_pair_chats_if_done', () => {
          SELECT public.find_or_create_conversation('${unavailable.worker}', '');`,
       ),
     ).toThrow(/worker_unavailable/);
+  });
+
+  function closeClaimMessage(
+    suffix: string,
+    warrantyDays: number | null,
+    via: 'cliente' | 'auto',
+  ): string {
+    const { client, worker } = seedPair(suffix);
+    const claim = insertClaimThread(client, worker);
+    const days = warrantyDays === null ? 'NULL' : String(warrantyDays);
+    const markedDone = via === 'auto' ? "now() - interval '80 hours'" : "now() - interval '1 hour'";
+    const job = psql(
+      `INSERT INTO public.contrataciones (
+         conversation_id, client_id, worker_id, estado_trabajo, warranty_days,
+         is_claim_open, claim_status, claim_opened_at, claim_marked_done_at
+       ) VALUES (
+         '${claim}', '${client}', '${worker}', 'finalizado', ${days},
+         true, 'pending_approval', now() - interval '2 days', ${markedDone}
+       ) RETURNING id;`,
+    );
+    psql(`UPDATE public.conversations SET contratacion_id = '${job}' WHERE id = '${claim}';`);
+    if (via === 'cliente') {
+      psql(
+        `SELECT set_config('request.jwt.claim.sub', '${client}', false);
+         SELECT public.confirmar_arreglo_garantia('${job}'::uuid)::text;`,
+      );
+    } else {
+      expect(psql('SELECT public.auto_approve_stale_warranty_claims();').split('\n').pop()).toBe('1');
+    }
+    return psql(`SELECT body FROM public.messages WHERE conversation_id = '${claim}';`);
+  }
+
+  it('T100: el mensaje al confirmar el arreglo usa los días reales de la garantía', () => {
+    expect(closeClaimMessage('31', 7, 'cliente')).toBe(
+      '✅ El cliente confirmó el arreglo. Reclamo cerrado. La garantía de 7 días continúa sin reiniciarse.',
+    );
+    expect(closeClaimMessage('32', 1, 'cliente')).toBe(
+      '✅ El cliente confirmó el arreglo. Reclamo cerrado. La garantía de 1 día continúa sin reiniciarse.',
+    );
+    expect(closeClaimMessage('33', null, 'cliente')).toContain('La garantía de 30 días continúa');
+  });
+
+  it('T100: el cierre automático a las 72 h usa los días reales de la garantía', () => {
+    const auto = (days: string) =>
+      `✅ Reclamo de garantía cerrado automáticamente: el cliente no confirmó el arreglo en 72 horas. La garantía de ${days} sigue su curso normal.`;
+    expect(closeClaimMessage('34', 45, 'auto')).toBe(auto('45 días'));
+    expect(closeClaimMessage('35', 1, 'auto')).toBe(auto('1 día'));
+    expect(closeClaimMessage('36', null, 'auto')).toBe(auto('30 días'));
+  });
+
+  it('T100: anon nunca ejecuta las funciones de cierre de reclamo', () => {
+    const canExec = (role: string, fn: string) =>
+      psql(`SELECT has_function_privilege('${role}', '${fn}', 'EXECUTE');`);
+    expect(canExec('anon', 'public.confirmar_arreglo_garantia(uuid)')).toBe('f');
+    expect(canExec('anon', 'public.auto_approve_stale_warranty_claims()')).toBe('f');
+    expect(canExec('authenticated', 'public.confirmar_arreglo_garantia(uuid)')).toBe('t');
+    expect(canExec('authenticated', 'public.auto_approve_stale_warranty_claims()')).toBe('f');
   });
 });

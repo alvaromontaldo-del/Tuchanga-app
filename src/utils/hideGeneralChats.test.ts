@@ -112,3 +112,45 @@ describe('hide_pair_chats_if_done', () => {
     );
   });
 });
+
+describe('T100: días de garantía reales en el cierre de reclamos', () => {
+  const t100 = readFileSync(
+    resolve(process.cwd(), 'supabase/20261215_t100_garantia_dias.sql'),
+    'utf8',
+  );
+
+  it('ya no escribe «30 días» fijo en los mensajes y usa warranty_days', () => {
+    const confirmar = functionBody(t100, 'confirmar_arreglo_garantia');
+    const auto = functionBody(t100, 'auto_approve_stale_warranty_claims');
+    expect(confirmar).not.toContain('garantía de 30 días');
+    expect(auto).not.toContain('garantía de 30 días');
+    expect(confirmar).toContain('coalesce(v_row.warranty_days, 30)');
+    expect(auto).toContain('c.warranty_days');
+    expect(auto).toContain('coalesce(r.warranty_days, 30)');
+    expect(confirmar).toContain("CASE WHEN v_days = 1 THEN ' día' ELSE ' días' END");
+    expect(auto).toContain("CASE WHEN v_days = 1 THEN ' día' ELSE ' días' END");
+  });
+
+  it('conserva firma, SECURITY DEFINER, search_path y los guards de la función', () => {
+    const confirmar = functionBody(t100, 'confirmar_arreglo_garantia');
+    const auto = functionBody(t100, 'auto_approve_stale_warranty_claims');
+    expect(confirmar).toContain('confirmar_arreglo_garantia(p_contratacion_id uuid)');
+    expect(confirmar).toContain('SECURITY DEFINER');
+    expect(confirmar).toContain("SET search_path TO 'public'");
+    expect(confirmar).toContain("RAISE EXCEPTION 'solo_cliente_puede_confirmar_arreglo'");
+    expect(confirmar).toContain("RAISE EXCEPTION 'no_hay_arreglo_pendiente_de_aprobacion'");
+    expect(auto).toContain('SECURITY DEFINER');
+    expect(auto).toContain("interval '72 hours'");
+    expect(auto).toContain('PERFORM public.hide_pair_chats_if_done(r.client_id, r.worker_id)');
+  });
+
+  it('anon y PUBLIC no reciben EXECUTE', () => {
+    expect(t100).toContain(
+      'REVOKE ALL ON FUNCTION public.confirmar_arreglo_garantia(uuid) FROM PUBLIC, anon;',
+    );
+    expect(t100).toContain(
+      'REVOKE ALL ON FUNCTION public.auto_approve_stale_warranty_claims() FROM PUBLIC, anon, authenticated;',
+    );
+    expect(t100).not.toMatch(/GRANT EXECUTE[^;]*\banon\b/);
+  });
+});
