@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 function sliceBetween(src: string, start: string, end: string): string {
@@ -13,7 +13,7 @@ describe('cotizar del profesional sin desglose de costo de servicio', () => {
   const chat = readFileSync('src/screens/chat/ChatScreen.tsx', 'utf8');
   const detail = readFileSync('src/screens/servicios/DetalleServicioScreen.tsx', 'utf8');
   const agenda = readFileSync('src/screens/agenda/AgendaScreen.tsx', 'utf8');
-  const fee = readFileSync('src/utils/yachangaJobServiceFee.ts', 'utf8');
+  const fee = readFileSync('supabase/migrations/20261216180000_card_tarifas_descuentos.sql', 'utf8');
   const crear = readFileSync('src/services/contratacionesSupabase.ts', 'utf8');
 
   const modal = sliceBetween(
@@ -53,7 +53,7 @@ describe('cotizar del profesional sin desglose de costo de servicio', () => {
     expect(chat).toContain('setReplacesQuoteId(q.id)');
   });
 
-  it('en el chat el profesional ve su monto y el cliente sigue viendo el desglose', () => {
+  it('en el chat el profesional ve su monto y el cliente ve la tarjeta de precio', () => {
     const card = sliceBetween(
       chat,
       'numberOfLines={1} ellipsizeMode="tail">Presupuesto</Text>',
@@ -65,21 +65,26 @@ describe('cotizar del profesional sin desglose de costo de servicio', () => {
     expect(worker).toContain('formatArs(q.net_amount)');
     expect(worker).not.toContain('q.final_amount');
     expect(money).toContain('Monto a cobrar');
-    expect(money).toContain('Precio final');
-    expect(money).toContain('Saldo pendiente');
-    expect(money).toContain('COSTO_SERVICIO_LABEL');
+    const copy = readFileSync('src/utils/pricingDisplay.ts', 'utf8');
+    expect(money).toContain('ClientPriceCard');
+    expect(copy).toContain('Precio total');
+    expect(copy).toContain('Pagás ahora por la app');
+    expect(copy).toContain('(confirmación y servicio)');
+    expect(copy).toContain('Pagás al profesional al finalizar');
     expect(money).not.toContain('comprobante de Mercado Pago');
 
     const shownToClient = sliceBetween(card, 'variant="client"', "q.status !== 'rejected'");
     expect(shownToClient).toContain('variant="client"');
     expect(shownToClient).toContain('q.final_amount');
-    expect(shownToClient).toContain('computeSaldoPendiente');
+    expect(shownToClient).toContain('contratacionId={q.id}');
+    expect(shownToClient).toContain('providerAmount={q.net_amount}');
     expect(shownToClient).not.toContain('SaldoFueraDeAppNotice');
     expect(shownToClient).not.toContain('Monto a cobrar');
     expect(card).toContain('quoteWarrantyLabel(q.warranty_days)');
     expect(card).toContain('>Ver servicio<');
     expect(card).toContain("'Rechazar'");
-    expect(card).toContain("'Aceptar'");
+    expect(card).toContain("'Confirmar turno'");
+    expect(card).not.toContain("'Aceptar'");
     expect(chat).toContain("label: 'Pendiente'");
   });
 
@@ -110,12 +115,12 @@ describe('cotizar del profesional sin desglose de costo de servicio', () => {
     expect(agenda).not.toContain('10% hasta');
   });
 
-  it('el cálculo por tramos sigue en el servidor y en el espejo de display', () => {
-    expect(fee).toContain('floorArs: 5_000');
-    expect(fee).toContain('capArs: 23_000');
-    expect(fee).toContain('rateNumerator: 1_000');
-    expect(fee).toContain('rateNumerator: 600');
-    expect(fee).toContain('rateNumerator: 300');
+  it('el cálculo por tramos vive solo en el servidor (Tarifas y Descuentos)', () => {
+    expect(fee).toContain('fee_configs');
+    expect(fee).toContain('calculate_service_fee');
+    expect(existsSync('src/utils/yachangaJobServiceFee.ts')).toBe(false);
+    expect(existsSync('src/utils/yachangaServiceFee.ts')).toBe(false);
+    expect(crear).not.toContain('rateNumerator');
     const rpc = sliceBetween(crear, 'export async function crearCotizacion', 'export async function aceptarPrecioCotizado');
     expect(rpc).toContain("rpc('crear_cotizacion'");
     expect(rpc).toContain('p_precio_trabajador: params.precioTrabajador');

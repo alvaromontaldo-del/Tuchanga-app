@@ -424,6 +424,7 @@ export function ClientCompareQuotesScreen({ navigation, route }: Props) {
           return;
         }
         const result = await crearPreferenciaCostoServicioMateriales(orderId);
+        if (!result.ok && result.code === 'precio_actualizado') refresh();
         if (!result.ok) {
           throw new Error(
             result.code === 'mp_not_configured'

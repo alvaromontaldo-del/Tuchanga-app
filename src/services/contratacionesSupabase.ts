@@ -22,7 +22,7 @@ import {
   mensajeErrorRpc,
   pinBloqueadoDesdeRpc,
 } from '../utils/pinBloqueo';
-import { calculateYachangaServiceFee } from '../utils/yachangaJobServiceFee';
+import { PRECIO_ACTUALIZADO_MSG, revalidarPrecioAntesDePagar } from './pricingSupabase';
 import { assertWarrantyDays } from '../utils/warrantyDays';
 
 /**
@@ -192,24 +192,10 @@ function readWarrantyDays(v: unknown): number | null {
 }
 
 /**
- * Espejo de display. El cobro lo fija el servidor en `calc_precios_contratacion`
- * y queda guardado en la fila. Precio final = neto (CEIL) + costo de servicio.
+ * El costo de servicio lo calcula SOLO el servidor (módulo «Tarifas y Descuentos»):
+ * la app no tiene tramos, pisos ni topes. `calc_precios_contratacion` devuelve el costo base
+ * sin descuento; el descuento del cliente queda guardado en la contratación al cotizar.
  */
-export function computeComisionApp(netAmount: number): number {
-  const net = Number(netAmount);
-  if (!Number.isFinite(net) || net < 0) return calculateYachangaServiceFee(net);
-  return calculateYachangaServiceFee(Math.ceil(net));
-}
-
-export function computeFinalAmount(netAmount: number): number {
-  const net = Number(netAmount);
-  if (!Number.isFinite(net) || net < 0) {
-    throw new Error('El monto del trabajo tiene que ser numérico y no negativo');
-  }
-  const ceiled = Math.ceil(net);
-  return ceiled + calculateYachangaServiceFee(ceiled);
-}
-
 export async function calcPreciosContratacion(
   precioTrabajador: number,
 ): Promise<{ precio_final: number; comision_app: number }> {
@@ -218,10 +204,7 @@ export async function calcPreciosContratacion(
     p_precio_trabajador: precioTrabajador,
   });
   if (error || !data?.length) {
-    return {
-      precio_final: computeFinalAmount(precioTrabajador),
-      comision_app: computeComisionApp(precioTrabajador),
-    };
+    throw new Error('No se pudo calcular el costo de servicio. Probá de nuevo.');
   }
   const row = data[0] as { precio_final: unknown; comision_app: unknown };
   return {
@@ -732,6 +715,8 @@ export async function rechazarDisponibilidad(contratacionId: string): Promise<vo
 }
 
 export async function aplicarSeñaConCredito(contratacionId: string): Promise<void> {
+  const reval = await revalidarPrecioAntesDePagar({ contratacionId });
+  if (reval.changed) throw new Error(PRECIO_ACTUALIZADO_MSG);
   const sb = getSupabaseClient();
   const { error } = await sb.rpc('aplicar_seña_con_credito', {
     p_contratacion_id: contratacionId,
