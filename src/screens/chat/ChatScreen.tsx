@@ -529,6 +529,8 @@ export function ChatScreen({
   const [quoteBusy, setQuoteBusy] = useState<QuoteStatus | 'none'>('none');
   const [quoteModalOpen, setQuoteModalOpen] = useState(false);
   const [quoteSubmitting, setQuoteSubmitting] = useState(false);
+  // El toast queda detrás del Modal: el error del envío se muestra dentro del modal.
+  const [quoteSubmitError, setQuoteSubmitError] = useState<string | null>(null);
   const [quoteNetAmount, setQuoteNetAmount] = useState(0);
   const [quoteNetText, setQuoteNetText] = useState('');
   const [quoteDetail, setQuoteDetail] = useState('');
@@ -3337,6 +3339,7 @@ export function ChatScreen({
 
   function dismissQuoteModal() {
     setQuoteModalOpen(false);
+    setQuoteSubmitError(null);
     setEditingQuoteId(null);
   }
 
@@ -3551,6 +3554,12 @@ export function ChatScreen({
                       </>
                     ) : null}
 
+                    {quoteSubmitError ? (
+                      <Text style={styles.quoteModerationWarning} accessibilityRole="alert">
+                        {quoteSubmitError}
+                      </Text>
+                    ) : null}
+
                     <View style={styles.modalActions}>
                       <Pressable
                         style={({ pressed }) => [
@@ -3588,6 +3597,7 @@ export function ChatScreen({
                           }
                           if (quoteSubmitting) return;
                           setQuoteSubmitting(true);
+                          setQuoteSubmitError(null);
                           void (async () => {
                             try {
                               if (editingQuoteId) {
@@ -3619,7 +3629,9 @@ export function ChatScreen({
                               await refreshMessages();
                               scrollToLatest();
                             } catch (e) {
-                              toast.error(mapChatSendError(e), 'Presupuesto');
+                              const msg = mapChatSendError(e);
+                              setQuoteSubmitError(msg);
+                              toast.error(msg, 'Presupuesto');
                             } finally {
                               setQuoteSubmitting(false);
                             }

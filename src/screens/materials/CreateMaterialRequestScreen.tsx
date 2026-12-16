@@ -19,6 +19,7 @@ import { materialRequestIsDirty } from '../../utils/quoterLeaveGuard';
 import { materialRequestDraftShouldPersist } from '../../utils/materialRequestDraft';
 import { OffplatformNotice } from '../../components/chat/OffplatformNotice';
 import { offplatformSubmitText } from '../../utils/offplatformContact';
+import { mapMaterialRequestSendError } from '../../utils/chatErrors';
 import { AppKeyboardAvoidingView } from '../../components/common/AppKeyboardAvoidingView';
 import { SingleSelectModal } from '../../components/common/SingleSelectModal';
 import { useAppToast } from '../../components/toast/toast';
@@ -277,7 +278,7 @@ export function CreateMaterialRequestScreen({ navigation, route }: Props) {
       leaveGuard.commitLeave();
     } catch (e) {
       toast.error(
-        e instanceof Error ? e.message : 'No se pudo enviar la solicitud.',
+        mapMaterialRequestSendError(e),
         'Error',
       );
     }
