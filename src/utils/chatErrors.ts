@@ -60,3 +60,19 @@ export function mapChatSendError(e: unknown): string {
 
   return raw || 'No se pudo enviar el mensaje.';
 }
+
+/**
+ * Mensaje para «Enviar a comercios del rubro». Los errores de Supabase son objetos
+ * planos (no Error): antes se perdía el motivo y salía siempre el texto genérico.
+ */
+export function mapMaterialRequestSendError(e: unknown): string {
+  const raw = extractErrorMessage(e);
+  const m = raw.toLowerCase();
+  if (m.includes('chat_bloqueado')) {
+    return 'Este chat está bloqueado. No se puede enviar la lista de materiales.';
+  }
+  if (!raw || raw === 'No se pudo enviar el mensaje.') {
+    return 'No se pudo enviar la solicitud.';
+  }
+  return raw;
+}
