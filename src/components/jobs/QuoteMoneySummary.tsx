@@ -1,22 +1,35 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { COSTO_SERVICIO_LABEL } from '../../constants/serviceCostCopy';
 import { colors, radii, spacing } from '../../constants/theme';
+import { useQuotePricing } from '../../hooks/useQuotePricing';
+import type { PricingBreakdown, PricingKind } from '../../types/pricing';
+import { ClientPriceCard } from '../pricing/ClientPriceCard';
 
-type Props =
-  | {
-      variant: 'client';
-      finalAmount: string;
-      serviceFee: string;
-      balance: string;
-    }
-  | {
-      variant: 'worker';
-      amount: string;
-    };
+type ClientProps = {
+  variant: 'client';
+  /** Contratación (= id del presupuesto). Con id, el desglose con descuento sale del servidor. */
+  contratacionId?: string | null;
+  /** Precio final guardado (ya con descuento si lo hubo). */
+  finalTotal: number;
+  /** Lo que cobra el profesional o el comercio. */
+  providerAmount: number;
+  /** Desglose ya cargado (materiales); si viene, no se pide al servidor. */
+  pricing?: PricingBreakdown | null;
+  kind?: PricingKind;
+  /** Cambia cuando el presupuesto se edita, para volver a pedir el desglose. */
+  refreshKey?: unknown;
+};
+
+type WorkerProps = {
+  variant: 'worker';
+  amount: string;
+};
+
+type Props = ClientProps | WorkerProps;
 
 /**
- * Montos del presupuesto: el precio que importa va grande.
- * El profesional solo ve lo que cobra. El cliente ve el desglose debajo, en columna.
+ * Montos del presupuesto.
+ * El profesional solo ve lo que cobra. El cliente ve la tarjeta de precio
+ * (total, lo que paga por la app y lo que paga al profesional) con el descuento si lo tiene.
  */
 export function QuoteMoneySummary(props: Props) {
   if (props.variant === 'worker') {
@@ -27,27 +40,17 @@ export function QuoteMoneySummary(props: Props) {
       </View>
     );
   }
+  return <ClientMoney {...props} />;
+}
 
-  return (
-    <View
-      style={styles.panel}
-      accessibilityRole="summary"
-      accessibilityLabel={`Precio final ${props.finalAmount}. ${COSTO_SERVICIO_LABEL} ${props.serviceFee}. Saldo pendiente ${props.balance}.`}
-    >
-      <Text style={styles.primaryLabel}>Precio final</Text>
-      <Text style={styles.primaryAmount}>{props.finalAmount}</Text>
-      <View style={styles.stack}>
-        <View style={styles.stackRow}>
-          <Text style={styles.secondaryLabel}>{COSTO_SERVICIO_LABEL}</Text>
-          <Text style={styles.secondaryAmount}>{props.serviceFee}</Text>
-        </View>
-        <View style={styles.stackRow}>
-          <Text style={styles.secondaryLabel}>Saldo pendiente</Text>
-          <Text style={styles.secondaryAmount}>{props.balance}</Text>
-        </View>
-      </View>
-    </View>
+function ClientMoney(props: ClientProps) {
+  const { pricing: remote } = useQuotePricing(
+    props.contratacionId,
+    { finalTotal: props.finalTotal, providerAmount: props.providerAmount },
+    !props.pricing,
+    props.refreshKey ?? props.finalTotal,
   );
+  return <ClientPriceCard pricing={props.pricing ?? remote} kind={props.kind ?? 'SERVICE'} />;
 }
 
 const styles = StyleSheet.create({
@@ -67,24 +70,6 @@ const styles = StyleSheet.create({
     marginTop: 2,
     fontSize: 28,
     lineHeight: 34,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  stack: {
-    marginTop: spacing.sm,
-    gap: spacing.sm,
-  },
-  stackRow: { alignItems: 'flex-start' },
-  secondaryLabel: {
-    fontSize: 12,
-    lineHeight: 16,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  secondaryAmount: {
-    marginTop: 2,
-    fontSize: 16,
-    lineHeight: 22,
     fontWeight: '800',
     color: colors.text,
   },

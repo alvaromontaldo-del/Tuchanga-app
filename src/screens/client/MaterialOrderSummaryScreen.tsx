@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -21,7 +21,9 @@ import {
 } from '../../services/pagosMercadoPago';
 import { describePaymentStartFailure } from '../../utils/paymentStartError';
 import { FREIGHT_COORDINATION_BEFORE_PAY } from '../../utils/quoteFreightTotal';
-import { calculateServiceFee } from '../../utils/yachangaServiceFee';
+import { ClientPriceCard } from '../../components/pricing/ClientPriceCard';
+import { getMyFeePreview } from '../../services/pricingSupabase';
+import type { PricingBreakdown } from '../../types/pricing';
 import type { FreightType } from '../../types/materials';
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 
@@ -70,10 +72,21 @@ export function MaterialOrderSummaryScreen({ navigation, route }: Props) {
     [stores],
   );
 
-  const serviceFee = useMemo(
-    () => calculateServiceFee(materialsTotal).serviceFee,
-    [materialsTotal],
-  );
+  // El costo de servicio (y el descuento de lanzamiento si le toca) lo calcula el servidor.
+  const [preview, setPreview] = useState<PricingBreakdown | null>(null);
+  useEffect(() => {
+    let alive = true;
+    setPreview(null);
+    void getMyFeePreview(materialsTotal, 'MATERIALS')
+      .then((p) => {
+        if (alive) setPreview(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [materialsTotal]);
+  const serviceFee = preview?.finalServiceFee ?? 0;
 
   const onPay = useCallback(async () => {
     if (paying) return;
@@ -171,17 +184,18 @@ export function MaterialOrderSummaryScreen({ navigation, route }: Props) {
             <Text style={styles.subLabel}>Total materiales (+ fletes)</Text>
             <Text style={styles.subValue}>{formatMoneyAr(materialsTotal)}</Text>
           </View>
-          <View style={styles.row}>
-            <Text style={styles.feeLabel}>Costo de servicio YaChanga</Text>
-            <Text style={styles.feeValue}>{formatMoneyAr(serviceFee)}</Text>
-          </View>
+          {preview ? (
+            <ClientPriceCard pricing={preview} kind="MATERIALS" />
+          ) : (
+            <Text style={styles.subLabel}>Calculando costo de servicio…</Text>
+          )}
         </View>
       </ScrollView>
 
       <View style={styles.footer}>
         <AppButton title="Volver" onPress={() => navigation.goBack()} variant="secondary" />
         <AppButton
-          title={`Pagar costo de servicio ${formatMoneyAr(serviceFee)}`}
+          title={serviceFee > 0 ? `Pagar costo de servicio ${formatMoneyAr(serviceFee)}` : 'Pagar costo de servicio'}
           onPress={() => void onPay()}
           loading={paying}
         />
@@ -240,8 +254,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: 10,
   },
-  feeLabel: { fontSize: 14, fontWeight: '800', color: colors.text },
-  feeValue: { fontSize: 18, fontWeight: '900', color: colors.primary },
   footer: {
     padding: spacing.md,
     gap: spacing.sm,

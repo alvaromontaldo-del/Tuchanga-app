@@ -6,6 +6,7 @@ import {
   type MpCheckoutErrorCode,
 } from '../config/mercadoPago';
 import { fetchContratacionById } from './contratacionesSupabase';
+import { PRECIO_ACTUALIZADO_MSG, revalidarPrecioAntesDePagar } from './pricingSupabase';
 
 export { isMercadoPagoEnabled };
 
@@ -68,6 +69,10 @@ export async function crearPreferenciaSeña(
   // El flag de cliente (EXPO_PUBLIC_MP_ENABLED) no debe bloquear la seña del chat:
   // el OTA de preview a veces no lo inyecta y el botón «Ver pago» quedaba sin checkout.
   // Si falta el token, mp_crear_preferencia responde mp_not_configured.
+  // Tarifas y Descuentos: si el descuento de una sola vez ya se usó en otro servicio, no se cobra.
+  if ((await revalidarPrecioAntesDePagar({ contratacionId })).changed) {
+    return { ok: false, code: 'precio_actualizado', message: PRECIO_ACTUALIZADO_MSG };
+  }
   const { data, error } = await invokeEdge('mp_crear_preferencia', {
     contratacion_id: contratacionId,
   });
@@ -75,6 +80,9 @@ export async function crearPreferenciaSeña(
   if (error) {
     const payload = await readInvokePayload(error);
     const code = mapMpCheckoutError(payload);
+    if (code === 'precio_actualizado') {
+      return { ok: false, code, message: PRECIO_ACTUALIZADO_MSG };
+    }
     const msg = preferenceFailureMessage(payload, error);
     return { ok: false, code, message: msg || 'No se pudo iniciar el pago.' };
   }
@@ -92,6 +100,9 @@ export async function crearPreferenciaCostoServicioMateriales(
 ): Promise<{ ok: true; data: MpCheckoutResult } | { ok: false; code: MpCheckoutErrorCode; message: string }> {
   // Igual que la seña del chat: EXPO_PUBLIC_MP_ENABLED no viaja en el OTA de Testing.
   // Si falta el token, mp_crear_preferencia responde mp_not_configured.
+  if ((await revalidarPrecioAntesDePagar({ orderId })).changed) {
+    return { ok: false, code: 'precio_actualizado', message: PRECIO_ACTUALIZADO_MSG };
+  }
   const { data, error } = await invokeEdge('mp_crear_preferencia', {
     order_id: orderId,
   });
@@ -99,6 +110,9 @@ export async function crearPreferenciaCostoServicioMateriales(
   if (error) {
     const payload = await readInvokePayload(error);
     const code = mapMpCheckoutError(payload);
+    if (code === 'precio_actualizado') {
+      return { ok: false, code, message: PRECIO_ACTUALIZADO_MSG };
+    }
     const msg = preferenceFailureMessage(payload, error);
     return { ok: false, code, message: msg || 'No se pudo iniciar el pago.' };
   }

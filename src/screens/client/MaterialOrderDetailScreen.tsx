@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { AppButton } from '../../components/common/AppButton';
+import { ClientPriceCard } from '../../components/pricing/ClientPriceCard';
 import { useAppToast } from '../../components/toast/toast';
 import { colors, radii, spacing } from '../../constants/theme';
 import { openPagoCheckout } from '../../navigation/openPagoCheckout';
@@ -20,6 +21,8 @@ import {
   confirmarCostoServicioMaterialesMp,
   crearPreferenciaCostoServicioMateriales,
 } from '../../services/pagosMercadoPago';
+import { getMaterialCheckoutPricing } from '../../services/pricingSupabase';
+import type { PricingBreakdown } from '../../types/pricing';
 import { normalizeDisplayAddress } from '../../utils/formatAddress';
 import { describePaymentStartFailure } from '../../utils/paymentStartError';
 import { formatOrderCodeDisplay } from '../../utils/orderCode';
@@ -43,6 +46,7 @@ export function MaterialOrderDetailScreen({ navigation, route }: Props) {
   const [loading, setLoading] = useState(true);
   const [paying, setPaying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [pricing, setPricing] = useState<PricingBreakdown | null>(null);
 
   const refresh = useCallback(async () => {
     if (!orderId) {
@@ -56,6 +60,7 @@ export function MaterialOrderDetailScreen({ navigation, route }: Props) {
     try {
       await confirmarCostoServicioMaterialesMp(orderId).catch(() => null);
       const data = await fetchMaterialGroupReveals(orderId);
+      void getMaterialCheckoutPricing(orderId).then(setPricing).catch(() => setPricing(null));
       setReveals(data);
     } catch (e) {
       const message = e instanceof Error ? e.message : 'No se pudo cargar la orden.';
@@ -80,6 +85,7 @@ export function MaterialOrderDetailScreen({ navigation, route }: Props) {
         return;
       }
       const result = await crearPreferenciaCostoServicioMateriales(orderId);
+      if (!result.ok && result.code === 'precio_actualizado') await refresh();
       if (!result.ok) {
         throw new Error(
           result.code === 'mp_not_configured'
@@ -120,7 +126,7 @@ export function MaterialOrderDetailScreen({ navigation, route }: Props) {
     () => reveals.reduce((acc, r) => acc + (r.acceptedTotal ?? 0), 0),
     [reveals],
   );
-  const serviceFee = primary?.serviceFee ?? primary?.depositAmount ?? 0;
+  const serviceFee = pricing?.finalServiceFee ?? primary?.serviceFee ?? primary?.depositAmount ?? 0;
 
   if (loading && reveals.length === 0) {
     return (
@@ -172,6 +178,7 @@ export function MaterialOrderDetailScreen({ navigation, route }: Props) {
             códigos de orden y los PIN de cierre. El total de cada presupuesto lo abonás al
             comercio al retirar.
           </Text>
+          {pricing ? <ClientPriceCard pricing={pricing} kind="MATERIALS" /> : null}
           <AppButton
             title={`Pagar costo de servicio ${formatMoneyAr(serviceFee)}`}
             onPress={() => void onPayServiceFee()}

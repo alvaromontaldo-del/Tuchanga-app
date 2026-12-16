@@ -85,7 +85,7 @@ import {
   parsePinBloqueadoHasta,
   resultadoVerificacionPin,
 } from '../../utils/pinBloqueo';
-import { formatArs, formatMoneyCeilAr } from '../../utils/formatMoney';
+import { formatArs } from '../../utils/formatMoney';
 import {
   formatWarrantyRevisitConfirmed,
   jobUsesWarrantyRevisitAgenda,
@@ -653,11 +653,10 @@ export function DetalleServicioScreen() {
         ) : (
           <QuoteMoneySummary
             variant="client"
-            finalAmount={formatMoneyCeilAr(row.precio_final)}
-            serviceFee={formatMoneyCeilAr(row.comision_app)}
-            balance={formatMoneyCeilAr(
-              computeSaldoPendiente(row.precio_final, row.comision_app),
-            )}
+            contratacionId={row.id}
+            finalTotal={row.precio_final}
+            providerAmount={computeSaldoPendiente(row.precio_final, row.comision_app)}
+            refreshKey={`${row.precio_final}:${row.comision_app}`}
           />
         )}
 

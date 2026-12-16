@@ -46,6 +46,26 @@ function ceilMoney(n: number): number {
   return Math.ceil(n);
 }
 
+/**
+ * Tarifas y Descuentos: antes de cobrar se revisa que un descuento de una sola vez
+ * no se haya usado ya en otra transacción (dos presupuestos abiertos). Si cambió el
+ * monto, no se cobra: la app recarga y muestra el precio nuevo.
+ */
+async function precioCambioAntesDePagar(
+  sb: ReturnType<typeof createAdminClient>,
+  args: { contratacionId?: string; orderId?: string },
+): Promise<boolean> {
+  const { data, error } = await sb.rpc("pricing_revalidate_before_payment", {
+    p_contratacion_id: args.contratacionId ?? null,
+    p_order_id: args.orderId ?? null,
+  });
+  if (error) {
+    console.error("[mp_crear_preferencia] pricing_revalidate_before_payment", error.message);
+    return false;
+  }
+  return Boolean((data as { changed?: boolean } | null)?.changed);
+}
+
 async function computeMontoSeña(
   sb: ReturnType<typeof createAdminClient>,
   row: ContratacionRow,
@@ -139,7 +159,11 @@ Deno.serve(async (req) => {
       return json(409, { error: "order_not_awaiting_deposit" });
     }
 
-    const monto = ceilMoney(Number(order.deposit_amount) || 0);
+    if (await precioCambioAntesDePagar(sb, { orderId })) {
+      return json(409, { error: "precio_actualizado" });
+    }
+    const { data: fresh } = await sb.from("orders").select("deposit_amount").eq("id", orderId).maybeSingle();
+    const monto = ceilMoney(Number((fresh as { deposit_amount?: number } | null)?.deposit_amount ?? order.deposit_amount) || 0);
     if (monto <= 0) return json(409, { error: "monto_cero" });
 
     const tipoPago: TipoPagoMp = "seña_materiales";
@@ -222,6 +246,10 @@ Deno.serve(async (req) => {
 
   if (contratacion.client_id !== userId) {
     return json(403, { error: "forbidden_not_client" });
+  }
+
+  if (await precioCambioAntesDePagar(sb, { contratacionId })) {
+    return json(409, { error: "precio_actualizado" });
   }
 
   let monto: number;

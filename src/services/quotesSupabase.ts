@@ -4,7 +4,6 @@ import {
   fetchContratacionesByConversation,
   rechazarPrecioCotizado,
   subscribeContratacionesByConversation,
-  computeFinalAmount,
 } from './contratacionesSupabase';
 import { edgeFunctionSecretHeaders } from './edgeFunctionSecret';
 import type { Contratacion } from '../types/contrataciones';
@@ -43,7 +42,6 @@ export type WorkerReview = {
   created_at: string;
 };
 
-export { computeFinalAmount };
 
 /**
  * Cotizaciones viejas que solo traen precio_final usaban neto * 1.22.
@@ -78,7 +76,8 @@ export function chatQuoteFromMessageMetadata(
   const precioTrabajador = toNum(meta.precio_trabajador);
   if (precioFinal <= 0 && precioTrabajador <= 0) return null;
   const netAmount = precioTrabajador > 0 ? precioTrabajador : precioFinal / LEGACY_FINAL_PER_NET;
-  const finalAmount = precioFinal > 0 ? precioFinal : computeFinalAmount(netAmount);
+  // Sin precio_final en el metadata (mensajes muy viejos) no se inventa el costo: llega con la fila real.
+  const finalAmount = precioFinal > 0 ? precioFinal : netAmount;
   const detail =
     typeof meta.service_detail === 'string' && meta.service_detail.trim()
       ? meta.service_detail.trim()

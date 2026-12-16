@@ -2371,11 +2371,10 @@ export function ChatScreen({
                   ) : myRole === 'cliente' ? (
                     <QuoteMoneySummary
                       variant="client"
-                      finalAmount={formatMoneyCeilAr(q.final_amount)}
-                      serviceFee={formatMoneyCeilAr(Math.max(q.final_amount - q.net_amount, 0))}
-                      balance={formatMoneyCeilAr(
-                        computeSaldoPendiente(q.final_amount, q.final_amount - q.net_amount),
-                      )}
+                      contratacionId={q.id}
+                      finalTotal={q.final_amount}
+                      providerAmount={q.net_amount}
+                      refreshKey={`${q.final_amount}:${q.status}`}
                     />
                   ) : null}
 
@@ -2491,7 +2490,7 @@ export function ChatScreen({
                               const j = await fetchLatestJobByConversation(conversationId);
                               setJob(j);
                               scrollToLatest();
-                              toast.success('Presupuesto aceptado.', 'Presupuesto');
+                              toast.success('Turno confirmado. Ahora coordinan el horario.', 'Presupuesto');
                             } catch (e) {
                               toast.error(e instanceof Error ? e.message : 'No se pudo aceptar', 'Presupuesto');
                             } finally {
@@ -2501,7 +2500,7 @@ export function ChatScreen({
                         }}
                       >
                         <Text style={styles.quoteBtnPrimaryText}>
-                          {quoteBusy === 'accepted' ? 'Aceptando…' : 'Aceptar'}
+                          {quoteBusy === 'accepted' ? 'Confirmando…' : 'Confirmar turno'}
                         </Text>
                       </Pressable>
                     </View>
@@ -2791,9 +2790,10 @@ export function ChatScreen({
               {serviceFeePayBarCopy().showQuotedFee ? (
                 <QuoteMoneySummary
                   variant="client"
-                  finalAmount={formatMoneyCeilAr(job.amount)}
-                  serviceFee={formatMoneyCeilAr(job.seña)}
-                  balance={formatMoneyCeilAr(computeSaldoPendiente(job.amount, job.seña))}
+                  contratacionId={job.id}
+                  finalTotal={job.amount}
+                  providerAmount={Math.max(0, job.amount - job.seña)}
+                  refreshKey={`${job.amount}:${job.seña}`}
                 />
               ) : null}
             </View>
@@ -2822,6 +2822,13 @@ export function ChatScreen({
                       return;
                     }
                     const result = await crearPreferenciaSeña(job.id);
+                    if (!result.ok && result.code === 'precio_actualizado') {
+                      // El descuento ya se usó en otro servicio: se recarga el monto antes de pagar.
+                      const j = await fetchLatestJobByConversation(conversationId);
+                      setJob(j);
+                      await refreshQuotes();
+                      await refreshMessages();
+                    }
                     if (!result.ok) {
                       throw new Error(
                         result.code === 'mp_not_configured'

@@ -166,6 +166,7 @@ export type MpCheckoutErrorCode =
   | 'estado_invalido'
   | 'monto_cero_usar_credito'
   | 'mp_sandbox_buyer_email_required'
+  | 'precio_actualizado'
   | 'unknown';
 
 export function mapMpCheckoutError(body: unknown): MpCheckoutErrorCode {
@@ -177,6 +178,7 @@ export function mapMpCheckoutError(body: unknown): MpCheckoutErrorCode {
   if (code === 'unauthorized') return 'unauthorized';
   if (code === 'forbidden_not_client') return 'forbidden_not_client';
   if (code === 'monto_cero_usar_credito') return 'monto_cero_usar_credito';
+  if (code === 'precio_actualizado') return 'precio_actualizado';
   if (code.includes('estado')) return 'estado_invalido';
   return 'unknown';
 }
